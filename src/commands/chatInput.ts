@@ -1,5 +1,6 @@
+import ApplicationCommandOption, { type CMD_ApplicationCommandOptionName } from "./option.js";
 import { PermissionBits, PermissionsValue } from "./permissions.js";
-import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandSubcommand, CMD_ApplicationCommandSubcommandGroup, CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./types.js";
+import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandSubcommand, CMD_ApplicationCommandSubcommandGroup, CMD_ApplicationCommandType, CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./types.js";
 
 function isSubcommandOrGroup(option: CMD_ApplicationCommandOption): option is CMD_ApplicationCommandSubcommand | CMD_ApplicationCommandSubcommandGroup {
     return option.type === 1 || option.type === 2;
@@ -45,15 +46,28 @@ export default class ChatInputCommand {
         return this;
     }
 
-    option(option: CMD_ApplicationCommandOption): this {
+    integrationTypes(data: ("user_install" | "guild_install")[]): typeof this {
+        //@ts-ignore 난 나를 믿어
+        this._body.integration_types = data.map(v => v === "user_install" ? 1 : 0);
+        return this;
+    }
+
+    contexts(data: ("guild" | "bot_dm" | "private_channel")[]): typeof this {
+        //@ts-ignore 난 나를 믿어
+        this._body.contexts = data.map(v => v === "guild" ? 0 : v === "bot_dm" ? 1 : 2);
+        return this;
+    }
+
+    option<Type extends CMD_ApplicationCommandOptionName>(type: Type, option: (option: ApplicationCommandOption<Type>) => ApplicationCommandOption<Type>): this {
+        const data = option(new ApplicationCommandOption(type)).getJSON();
         const options: readonly CMD_ApplicationCommandOption[] = this._body.options ?? [];
-        if (isSubcommandOrGroup(option)) {
+        if (isSubcommandOrGroup(data)) {
             if (options.every(isSubcommandOrGroup)) {
-                this._body.options = [...options, option];
+                this._body.options = [...options, data];
                 return this;
             }
         } else if (options.every(current => !isSubcommandOrGroup(current))) {
-            this._body.options = [...options, option];
+            this._body.options = [...options, data];
             return this;
         }
 

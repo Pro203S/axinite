@@ -157,6 +157,8 @@ export default class REST {
                 }
             }
 
+            if (status === 204) return undefined as T;
+
             const data = await response.json() as T;
 
             if (cacheKey !== undefined && revision === cacheRevision && response.ok && !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get("cache-control") ?? "")) {

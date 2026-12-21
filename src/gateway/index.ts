@@ -1,17 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type REST from "../api/REST.js";
-import type { GAT_DispatchEvents, GAT_SendEvents, GET_GatewayBot } from "../api/gateway.js";
+import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_DispatchPayload, GAT_SendEvents, GET_GatewayBot } from "../api/gateway.js";
 import EventEmitter from "../lib/eventEmitter";
 import Shard from "./shard";
 
 const identifyInterval = 5_000;
 
-type DispatchData = { [Event in GAT_DispatchEvents as Event["t"]]: Event["d"] };
-type DispatchArgs = { [Event in keyof DispatchData]: [data: DispatchData[Event]] };
-
 export default class Gateway {
     private readonly _controller = new AbortController();
-    private readonly _dispatch = new EventEmitter<DispatchArgs>();
+    private readonly _dispatch = new EventEmitter<GAT_DispatchEvents>();
     private readonly _shards: Shard[] = [];
     private readonly _pendingIdentifies = new Set<Promise<boolean>>();
     private _totalShards = 0;
@@ -21,11 +18,11 @@ export default class Gateway {
 
     constructor(private readonly _rest: REST, private readonly _intents: number, private readonly _identifyBuckets: Map<number, Promise<number>>, private readonly _shardCount: number | "auto" = "auto", private readonly _version = 10) { }
 
-    onDispatch<K extends keyof DispatchData>(eventName: K, handler: (data: DispatchData[K]) => void): void {
+    onDispatch<K extends keyof GAT_DispatchEvents>(eventName: K, handler: (...args: GAT_DispatchEvents[K]) => void): void {
         this._dispatch.addListener(eventName, handler);
     }
 
-    offDispatch<K extends keyof DispatchData>(eventName: K, handler: (data: DispatchData[K]) => void): void {
+    offDispatch<K extends keyof GAT_DispatchEvents>(eventName: K, handler: (...args: GAT_DispatchEvents[K]) => void): void {
         this._dispatch.removeListener(eventName, handler);
     }
 
@@ -61,7 +58,7 @@ export default class Gateway {
         }
     }
 
-    async waitFor<K extends keyof DispatchData>(eventName: K, timeout?: number): Promise<DispatchData[K]> {
+    async waitFor<K extends keyof GAT_DispatchEvents>(eventName: K, timeout?: number): Promise<GAT_DispatchEvents[K][0]> {
         const signal = this._controller.signal;
         signal.throwIfAborted();
         if (timeout !== undefined && (!Number.isFinite(timeout) || timeout < 0 || timeout > 2_147_483_647)) {
@@ -75,7 +72,7 @@ export default class Gateway {
                 signal.removeEventListener("abort", onAbort);
                 clearTimeout(timer);
             };
-            const onDispatch = (data: DispatchData[K]) => {
+            const onDispatch = (...[data]: GAT_DispatchEvents[K]) => {
                 cleanup();
                 resolve(data);
             };
@@ -95,7 +92,7 @@ export default class Gateway {
         });
     }
 
-    async connect(): Promise<void> {
+    async connect(dispatchEvents?: EventEmitter<GAT_DispatchEvents>, controlEvents?: EventEmitter<GAT_ControlEvents>): Promise<void> {
         if (this._shardCount !== "auto" && (!Number.isSafeInteger(this._shardCount) || this._shardCount < 1)) {
             throw new RangeError("Discord shard count must be a positive integer or 'auto'.");
         }
@@ -109,16 +106,18 @@ export default class Gateway {
         const signal = this._controller.signal;
         signal.throwIfAborted();
         this._totalShards = count;
-        const dispatch = (event: GAT_DispatchEvents) => {
+        const dispatch = (event: GAT_DispatchPayload) => {
             // The Dispatch payload pairs the event name with its data.
-            this._dispatch.emit(event.t, ...([event.d] as DispatchArgs[typeof event.t]));
+            const args = [event.d] as GAT_DispatchEvents[typeof event.t];
+            this._dispatch.emit(event.t, ...args);
+            dispatchEvents?.emit(event.t, ...args);
         };
         for (let firstId = 0; firstId < count; firstId += limits.max_concurrency) {
             signal.throwIfAborted();
             const batch: Shard[] = [];
             for (let id = firstId; id < Math.min(firstId + limits.max_concurrency, count); id++) {
                 const identify = (open: () => Promise<boolean>) => this.queueIdentify(id % limits.max_concurrency, open);
-                batch.push(new Shard([id, count], url, this._version, this._intents, this._rest.token, signal, identify, dispatch));
+                batch.push(new Shard([id, count], url, this._version, this._intents, this._rest.token, signal, identify, dispatch, controlEvents));
             }
             this._shards.push(...batch);
             await Promise.all(batch.map(shard => shard.connect()));

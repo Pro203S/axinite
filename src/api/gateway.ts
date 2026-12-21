@@ -198,94 +198,107 @@ export type GAT_RateLimitedData = {
     "meta": { "guild_id": string; "nonce"?: string };
 };
 
-export type GAT_DispatchEvents =
-    GAT_GatewayPayload<true, GAT_ReadyData, "READY"> |
-    GAT_GatewayPayload<true, GAT_ResumedData, "RESUMED"> |
-    GAT_GatewayPayload<true, GAT_RateLimitedData, "RATE_LIMITED"> |
-    GAT_GatewayPayload<true, GAT_CommandPermissionsUpdateData, "APPLICATION_COMMAND_PERMISSIONS_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_AutoModerationRule, "AUTO_MODERATION_RULE_CREATE"> |
-    GAT_GatewayPayload<true, GLD_AutoModerationRule, "AUTO_MODERATION_RULE_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_AutoModerationRule, "AUTO_MODERATION_RULE_DELETE"> |
-    GAT_GatewayPayload<true, GLD_AutoModerationActionExecutionData, "AUTO_MODERATION_ACTION_EXECUTION"> |
-    GAT_GatewayPayload<true, CNL_GuildChannel, "CHANNEL_CREATE"> |
-    GAT_GatewayPayload<true, CNL_Channel, "CHANNEL_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_Channel, "CHANNEL_DELETE"> |
-    GAT_GatewayPayload<true, CNL_ChannelInfoData, "CHANNEL_INFO"> |
-    GAT_GatewayPayload<true, CNL_ChannelPinsUpdateData, "CHANNEL_PINS_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_ThreadCreateData, "THREAD_CREATE"> |
-    GAT_GatewayPayload<true, CNL_Thread, "THREAD_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_ThreadDeleteData, "THREAD_DELETE"> |
-    GAT_GatewayPayload<true, CNL_ThreadListSyncData, "THREAD_LIST_SYNC"> |
-    GAT_GatewayPayload<true, CNL_ThreadMemberUpdateData, "THREAD_MEMBER_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_ThreadMembersUpdateData, "THREAD_MEMBERS_UPDATE"> |
-    GAT_GatewayPayload<true, GAT_Entitlement, "ENTITLEMENT_CREATE"> |
-    GAT_GatewayPayload<true, GAT_Entitlement, "ENTITLEMENT_UPDATE"> |
-    GAT_GatewayPayload<true, GAT_Entitlement, "ENTITLEMENT_DELETE"> |
-    GAT_GatewayPayload<true, GLD_GuildCreateData, "GUILD_CREATE"> |
-    GAT_GatewayPayload<true, GLD_Guild, "GUILD_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_GuildDeleteData, "GUILD_DELETE"> |
-    GAT_GatewayPayload<true, GLD_AuditLogEntryCreateData, "GUILD_AUDIT_LOG_ENTRY_CREATE"> |
-    GAT_GatewayPayload<true, GLD_UserEventData, "GUILD_BAN_ADD"> |
-    GAT_GatewayPayload<true, GLD_UserEventData, "GUILD_BAN_REMOVE"> |
-    GAT_GatewayPayload<true, GLD_EmojisUpdateData, "GUILD_EMOJIS_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_StickersUpdateData, "GUILD_STICKERS_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_IntegrationsUpdateData, "GUILD_INTEGRATIONS_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_MemberAddData, "GUILD_MEMBER_ADD"> |
-    GAT_GatewayPayload<true, GLD_UserEventData, "GUILD_MEMBER_REMOVE"> |
-    GAT_GatewayPayload<true, GLD_MemberUpdateData, "GUILD_MEMBER_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_MembersChunkData, "GUILD_MEMBERS_CHUNK"> |
-    GAT_GatewayPayload<true, GLD_RoleData, "GUILD_ROLE_CREATE"> |
-    GAT_GatewayPayload<true, GLD_RoleData, "GUILD_ROLE_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_RoleDeleteData, "GUILD_ROLE_DELETE"> |
-    GAT_GatewayPayload<true, GLD_ScheduledEvent, "GUILD_SCHEDULED_EVENT_CREATE"> |
-    GAT_GatewayPayload<true, GLD_ScheduledEvent, "GUILD_SCHEDULED_EVENT_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_ScheduledEvent, "GUILD_SCHEDULED_EVENT_DELETE"> |
-    GAT_GatewayPayload<true, GLD_ScheduledEventUserData, "GUILD_SCHEDULED_EVENT_USER_ADD"> |
-    GAT_GatewayPayload<true, GLD_ScheduledEventUserData, "GUILD_SCHEDULED_EVENT_USER_REMOVE"> |
-    GAT_GatewayPayload<true, GLD_SoundboardSound, "GUILD_SOUNDBOARD_SOUND_CREATE"> |
-    GAT_GatewayPayload<true, GLD_SoundboardSound, "GUILD_SOUNDBOARD_SOUND_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_SoundboardSoundDeleteData, "GUILD_SOUNDBOARD_SOUND_DELETE"> |
-    GAT_GatewayPayload<true, GLD_SoundboardSoundsData, "GUILD_SOUNDBOARD_SOUNDS_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_SoundboardSoundsData, "SOUNDBOARD_SOUNDS"> |
-    GAT_GatewayPayload<true, GLD_IntegrationData, "INTEGRATION_CREATE"> |
-    GAT_GatewayPayload<true, GLD_IntegrationData, "INTEGRATION_UPDATE"> |
-    GAT_GatewayPayload<true, GLD_IntegrationDeleteData, "INTEGRATION_DELETE"> |
-    GAT_GatewayPayload<true, GAT_Interaction, "INTERACTION_CREATE"> |
-    GAT_GatewayPayload<true, CNL_InviteCreateData, "INVITE_CREATE"> |
-    GAT_GatewayPayload<true, CNL_InviteDeleteData, "INVITE_DELETE"> |
-    GAT_GatewayPayload<true, MSG_MessageCreateData, "MESSAGE_CREATE"> |
-    GAT_GatewayPayload<true, MSG_MessageUpdateData, "MESSAGE_UPDATE"> |
-    GAT_GatewayPayload<true, MSG_MessageDeleteData, "MESSAGE_DELETE"> |
-    GAT_GatewayPayload<true, MSG_MessageDeleteBulkData, "MESSAGE_DELETE_BULK"> |
-    GAT_GatewayPayload<true, MSG_ReactionAddData, "MESSAGE_REACTION_ADD"> |
-    GAT_GatewayPayload<true, MSG_ReactionRemoveData, "MESSAGE_REACTION_REMOVE"> |
-    GAT_GatewayPayload<true, MSG_ReactionRemoveAllData, "MESSAGE_REACTION_REMOVE_ALL"> |
-    GAT_GatewayPayload<true, MSG_ReactionRemoveEmojiData, "MESSAGE_REACTION_REMOVE_EMOJI"> |
-    GAT_GatewayPayload<true, USR_Presence, "PRESENCE_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_StageInstance, "STAGE_INSTANCE_CREATE"> |
-    GAT_GatewayPayload<true, CNL_StageInstance, "STAGE_INSTANCE_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_StageInstance, "STAGE_INSTANCE_DELETE"> |
-    GAT_GatewayPayload<true, GAT_Subscription, "SUBSCRIPTION_CREATE"> |
-    GAT_GatewayPayload<true, GAT_Subscription, "SUBSCRIPTION_UPDATE"> |
-    GAT_GatewayPayload<true, GAT_Subscription, "SUBSCRIPTION_DELETE"> |
-    GAT_GatewayPayload<true, MSG_TypingStartData, "TYPING_START"> |
-    GAT_GatewayPayload<true, USR_User, "USER_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_VoiceChannelEffectSendData, "VOICE_CHANNEL_EFFECT_SEND"> |
-    GAT_GatewayPayload<true, CNL_VoiceChannelStartTimeUpdateData, "VOICE_CHANNEL_START_TIME_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_VoiceChannelStatusUpdateData, "VOICE_CHANNEL_STATUS_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_VoiceState, "VOICE_STATE_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_VoiceServerUpdateData, "VOICE_SERVER_UPDATE"> |
-    GAT_GatewayPayload<true, CNL_WebhooksUpdateData, "WEBHOOKS_UPDATE"> |
-    GAT_GatewayPayload<true, MSG_PollVoteData, "MESSAGE_POLL_VOTE_ADD"> |
-    GAT_GatewayPayload<true, MSG_PollVoteData, "MESSAGE_POLL_VOTE_REMOVE">;
+export type GAT_DispatchEvents = {
+    "READY": [GAT_ReadyData];
+    "RESUMED": [GAT_ResumedData];
+    "RATE_LIMITED": [GAT_RateLimitedData];
+    "APPLICATION_COMMAND_PERMISSIONS_UPDATE": [GAT_CommandPermissionsUpdateData];
+    "AUTO_MODERATION_RULE_CREATE": [GLD_AutoModerationRule];
+    "AUTO_MODERATION_RULE_UPDATE": [GLD_AutoModerationRule];
+    "AUTO_MODERATION_RULE_DELETE": [GLD_AutoModerationRule];
+    "AUTO_MODERATION_ACTION_EXECUTION": [GLD_AutoModerationActionExecutionData];
+    "CHANNEL_CREATE": [CNL_GuildChannel];
+    "CHANNEL_UPDATE": [CNL_Channel];
+    "CHANNEL_DELETE": [CNL_Channel];
+    "CHANNEL_INFO": [CNL_ChannelInfoData];
+    "CHANNEL_PINS_UPDATE": [CNL_ChannelPinsUpdateData];
+    "THREAD_CREATE": [CNL_ThreadCreateData];
+    "THREAD_UPDATE": [CNL_Thread];
+    "THREAD_DELETE": [CNL_ThreadDeleteData];
+    "THREAD_LIST_SYNC": [CNL_ThreadListSyncData];
+    "THREAD_MEMBER_UPDATE": [CNL_ThreadMemberUpdateData];
+    "THREAD_MEMBERS_UPDATE": [CNL_ThreadMembersUpdateData];
+    "ENTITLEMENT_CREATE": [GAT_Entitlement];
+    "ENTITLEMENT_UPDATE": [GAT_Entitlement];
+    "ENTITLEMENT_DELETE": [GAT_Entitlement];
+    "GUILD_CREATE": [GLD_GuildCreateData];
+    "GUILD_UPDATE": [GLD_Guild];
+    "GUILD_DELETE": [GLD_GuildDeleteData];
+    "GUILD_AUDIT_LOG_ENTRY_CREATE": [GLD_AuditLogEntryCreateData];
+    "GUILD_BAN_ADD": [GLD_UserEventData];
+    "GUILD_BAN_REMOVE": [GLD_UserEventData];
+    "GUILD_EMOJIS_UPDATE": [GLD_EmojisUpdateData];
+    "GUILD_STICKERS_UPDATE": [GLD_StickersUpdateData];
+    "GUILD_INTEGRATIONS_UPDATE": [GLD_IntegrationsUpdateData];
+    "GUILD_MEMBER_ADD": [GLD_MemberAddData];
+    "GUILD_MEMBER_REMOVE": [GLD_UserEventData];
+    "GUILD_MEMBER_UPDATE": [GLD_MemberUpdateData];
+    "GUILD_MEMBERS_CHUNK": [GLD_MembersChunkData];
+    "GUILD_ROLE_CREATE": [GLD_RoleData];
+    "GUILD_ROLE_UPDATE": [GLD_RoleData];
+    "GUILD_ROLE_DELETE": [GLD_RoleDeleteData];
+    "GUILD_SCHEDULED_EVENT_CREATE": [GLD_ScheduledEvent];
+    "GUILD_SCHEDULED_EVENT_UPDATE": [GLD_ScheduledEvent];
+    "GUILD_SCHEDULED_EVENT_DELETE": [GLD_ScheduledEvent];
+    "GUILD_SCHEDULED_EVENT_USER_ADD": [GLD_ScheduledEventUserData];
+    "GUILD_SCHEDULED_EVENT_USER_REMOVE": [GLD_ScheduledEventUserData];
+    "GUILD_SOUNDBOARD_SOUND_CREATE": [GLD_SoundboardSound];
+    "GUILD_SOUNDBOARD_SOUND_UPDATE": [GLD_SoundboardSound];
+    "GUILD_SOUNDBOARD_SOUND_DELETE": [GLD_SoundboardSoundDeleteData];
+    "GUILD_SOUNDBOARD_SOUNDS_UPDATE": [GLD_SoundboardSoundsData];
+    "SOUNDBOARD_SOUNDS": [GLD_SoundboardSoundsData];
+    "INTEGRATION_CREATE": [GLD_IntegrationData];
+    "INTEGRATION_UPDATE": [GLD_IntegrationData];
+    "INTEGRATION_DELETE": [GLD_IntegrationDeleteData];
+    "INTERACTION_CREATE": [GAT_Interaction];
+    "INVITE_CREATE": [CNL_InviteCreateData];
+    "INVITE_DELETE": [CNL_InviteDeleteData];
+    "MESSAGE_CREATE": [MSG_MessageCreateData];
+    "MESSAGE_UPDATE": [MSG_MessageUpdateData];
+    "MESSAGE_DELETE": [MSG_MessageDeleteData];
+    "MESSAGE_DELETE_BULK": [MSG_MessageDeleteBulkData];
+    "MESSAGE_REACTION_ADD": [MSG_ReactionAddData];
+    "MESSAGE_REACTION_REMOVE": [MSG_ReactionRemoveData];
+    "MESSAGE_REACTION_REMOVE_ALL": [MSG_ReactionRemoveAllData];
+    "MESSAGE_REACTION_REMOVE_EMOJI": [MSG_ReactionRemoveEmojiData];
+    "PRESENCE_UPDATE": [USR_Presence];
+    "STAGE_INSTANCE_CREATE": [CNL_StageInstance];
+    "STAGE_INSTANCE_UPDATE": [CNL_StageInstance];
+    "STAGE_INSTANCE_DELETE": [CNL_StageInstance];
+    "SUBSCRIPTION_CREATE": [GAT_Subscription];
+    "SUBSCRIPTION_UPDATE": [GAT_Subscription];
+    "SUBSCRIPTION_DELETE": [GAT_Subscription];
+    "TYPING_START": [MSG_TypingStartData];
+    "USER_UPDATE": [USR_User];
+    "VOICE_CHANNEL_EFFECT_SEND": [CNL_VoiceChannelEffectSendData];
+    "VOICE_CHANNEL_START_TIME_UPDATE": [CNL_VoiceChannelStartTimeUpdateData];
+    "VOICE_CHANNEL_STATUS_UPDATE": [CNL_VoiceChannelStatusUpdateData];
+    "VOICE_STATE_UPDATE": [CNL_VoiceState];
+    "VOICE_SERVER_UPDATE": [CNL_VoiceServerUpdateData];
+    "WEBHOOKS_UPDATE": [CNL_WebhooksUpdateData];
+    "MESSAGE_POLL_VOTE_ADD": [MSG_PollVoteData];
+    "MESSAGE_POLL_VOTE_REMOVE": [MSG_PollVoteData];
+};
+
+export type GAT_ControlEvents = {
+    "HEARTBEAT": [null];
+    "RECONNECT": [null];
+    "INVALID_SESSION": [boolean];
+    "HELLO": [{ "heartbeat_interval": number }];
+    "HEARTBEAT_ACK": [null];
+};
+
+export type GAT_DispatchPayload = {
+    [Event in keyof GAT_DispatchEvents]: GAT_GatewayPayload<true, GAT_DispatchEvents[Event][0], Event>;
+}[keyof GAT_DispatchEvents];
 
 export type GAT_ReceiveEvents =
-    GAT_DispatchEvents |
-    GAT_GatewayPayload<false, null, 1> |
-    GAT_GatewayPayload<false, null, 7> |
-    GAT_GatewayPayload<false, boolean, 9> |
-    GAT_GatewayPayload<false, { "heartbeat_interval": number; }, 10> |
-    GAT_GatewayPayload<false, null, 11>;
+    GAT_DispatchPayload |
+    GAT_GatewayPayload<false, GAT_ControlEvents["HEARTBEAT"][0], 1> |
+    GAT_GatewayPayload<false, GAT_ControlEvents["RECONNECT"][0], 7> |
+    GAT_GatewayPayload<false, GAT_ControlEvents["INVALID_SESSION"][0], 9> |
+    GAT_GatewayPayload<false, GAT_ControlEvents["HELLO"][0], 10> |
+    GAT_GatewayPayload<false, GAT_ControlEvents["HEARTBEAT_ACK"][0], 11>;
 
 type WithoutSequence<Payload> = Payload extends unknown ? Omit<Payload, "s"> : never;
 

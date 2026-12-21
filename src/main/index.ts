@@ -1,12 +1,11 @@
-import type { GAT_CommandInteraction, GAT_Interaction, GAT_ReadyData } from "../api/gateway.js";
+import type { GAT_CommandInteraction, GAT_ControlEvents, GAT_DispatchEvents, GAT_Interaction, GAT_ReadyData } from "../api/gateway.js";
 import REST from "../api/REST.js";
-import type ChatInputCommand from "../commands/chatInput.js";
 import MapCommands from "../commands/mapper.js";
-import type { CMD_HandlerReturns } from "../commands/types.js";
+import type { CMD_CommandCreators, CMD_HandlerReturns } from "../commands/types.js";
 import Gateway from "../gateway/index.js";
 import { GatewayIntentBits, GatewayIntentsValue } from "../gateway/intent.js";
 import data from "../lib/data.js";
-import { hash } from "../lib/hash.js";
+import EventEmitter, { type EventHandlers } from "../lib/eventEmitter.js";
 import type { USR_PresenceUpdateData } from "../users/types.js";
 
 export type { GAT_ReadyData, USR_PresenceUpdateData };
@@ -24,25 +23,53 @@ export default class Axinite {
     private readonly _identifyBuckets = new Map<number, Promise<number>>();
     private _gateway?: Gateway;
     private _login?: { started: Promise<void>; ready: Promise<GAT_ReadyData> };
-    private _commandHandlers: Record<string, { info: ChatInputCommand, handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns }> = {};
+    private readonly _commandHandlers = new Map<string, { info: CMD_CommandCreators; handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns }>();
+    private _dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>();
+    private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
     private _rest!: REST;
 
     constructor(private config: AxiniteConfig) {
         this._rest = new REST(config.token, config.tokenType, config.apiVersion);
+        this._dispatchEventEmitter.addListener("INTERACTION_CREATE", async interaction => {
+            if (interaction.type !== 2 || interaction.data.type !== 1) return;
+
+            const command = this._commandHandlers.get(interaction.data.name);
+            if (!command) return;
+
+            const { data, type: _type, ...context } = interaction;
+            const result = await command.handler({ ...data, ...context });
+            if (result === undefined) return;
+
+            
+        });
     }
 
-    registerCommand(info: ChatInputCommand, handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns): Axinite {
+    registerCommand(info: CMD_CommandCreators, handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns): Axinite {
         const cmd = info.getJSON();
 
-        this._commandHandlers[cmd.name] = { info, handler };
+        this._commandHandlers.set(cmd.name, { info, handler });
         return this;
     }
 
-    registerEvent(): Axinite {
+    registerEvent<K extends keyof GAT_DispatchEvents>(eventName: K, handler: (...args: GAT_DispatchEvents[K]) => void): Axinite {
+        this._dispatchEventEmitter.addListener(eventName, handler);
+
         return this;
     }
 
-    registerGatewayEvent(): Axinite {
+    registerEvents(handlers: EventHandlers<GAT_DispatchEvents>): this {
+        this._dispatchEventEmitter.addListeners(handlers);
+        return this;
+    }
+
+    registerGatewayEvent<K extends keyof GAT_ControlEvents>(eventName: K, handler: (...args: GAT_ControlEvents[K]) => void): Axinite {
+        this._eventEmitter.addListener(eventName, handler);
+
+        return this;
+    }
+
+    registerGatewayEvents(handlers: EventHandlers<GAT_ControlEvents>): this {
+        this._eventEmitter.addListeners(handlers);
         return this;
     }
 
@@ -57,7 +84,7 @@ export default class Axinite {
 
     async login(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {
         const previousCommandMap = await data.get("commands");
-        const commandInfos = Object.entries(this._commandHandlers).map(v => v[1]["info"]);
+        const commandInfos = [...this._commandHandlers.values()].map(({ info }) => info);
         const commandMap = MapCommands(commandInfos);
         if (previousCommandMap !== commandMap) {
             await this._rest.put(`/applications/${this.config.appId}/commands`, {
@@ -73,11 +100,8 @@ export default class Axinite {
             this._gateway = gateway;
 
             const firstReady = gateway.waitFor("READY");
-            const started = gateway.connect();
-            const ready = Promise.all([started, firstReady]).then(([, data]) => {
-                // TODO: 이벤트 등록 구현
-                return data;
-            });
+            const started = gateway.connect(this._dispatchEventEmitter, this._eventEmitter);
+            const ready = Promise.all([started, firstReady]).then(([, data]) => data);
             this._login = { started, ready };
 
             void started.catch(() => {

@@ -1,5 +1,10 @@
 import type { GAT_CommandInteractionData, GAT_CommandOption, GAT_CommandPermissionsUpdateData, GAT_Interaction, GAT_ResolvedData } from "../api/gateway.js";
 import type { CNL_ChannelType } from "../channels/types.js";
+import type { MSG_CreateMessageBody } from "../messages/types.js";
+import type ChatInputCommand from "./chatInput.js";
+import type EntryPointCommand from "./entryPoint.js";
+import type MessageContextMenuCommand from "./messageContextMenu.js";
+import type UserContextMenuCommand from "./userContextMenu.js";
 
 export type CMD_ApplicationCommandType = keyof CMD_CommandFieldsByType;
 export type CMD_EntryPointCommandHandlerType = 1 | 2;
@@ -64,9 +69,9 @@ type CMD_GlobalCommandFields = {
     "dm_permission"?: boolean | null;
 };
 
-type CMD_ChatInputCommandFields = { "type"?: 1; "description": string; "options"?: CMD_ApplicationCommandOptions; "handler"?: never };
-type CMD_ContextMenuCommandFields<Type extends 2 | 3> = { "type": Type; "description"?: ""; "options"?: never; "handler"?: never };
-type CMD_EntryPointCommandFields = { "type": 4; "description": string; "options"?: never; "handler"?: CMD_EntryPointCommandHandlerType };
+type CMD_ChatInputCommandFields = { "type"?: 1; "description": string; "options"?: CMD_ApplicationCommandOptions };
+type CMD_ContextMenuCommandFields<Type extends 2 | 3> = { "type": Type };
+type CMD_EntryPointCommandFields = { "type": 4; "description": string; "handler"?: CMD_EntryPointCommandHandlerType };
 
 type CMD_CommandFieldsByType = {
     1: CMD_ChatInputCommandFields;
@@ -77,12 +82,15 @@ type CMD_CommandFieldsByType = {
 
 type CMD_GuildCommandType = Exclude<CMD_ApplicationCommandType, 4>;
 
+type CMD_CreateCommandBody<Type extends CMD_ApplicationCommandType> = Type extends 2 | 3
+    ? Omit<CMD_CommandFields, "description_localizations"> & CMD_CommandFieldsByType[Type]
+    : CMD_CommandFields & CMD_CommandFieldsByType[Type];
+
 export type CMD_ApplicationCommand<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = Omit<CMD_CommandFields, "default_permission"> & Omit<CMD_GlobalCommandFields, "dm_permission"> & {
     "id": string;
     "application_id": string;
     "guild_id"?: string;
     "version": string;
-    "description": string;
     "name_localized"?: string;
     "description_localized"?: string;
     "default_member_permissions": string | null;
@@ -90,7 +98,7 @@ export type CMD_ApplicationCommand<Type extends CMD_ApplicationCommandType = CMD
     "dm_permission"?: boolean;
     /** @deprecated Use default_member_permissions. */
     "default_permission"?: boolean | null;
-} & CMD_CommandFieldsByType[Type];
+} & { [K in Type]: CMD_CommandFieldsByType[K] & { "description": K extends 2 | 3 ? "" : string } }[Type];
 
 export type CMD_ChatInputCommand = CMD_ApplicationCommand<1>;
 export type CMD_UserCommand = CMD_ApplicationCommand<2>;
@@ -98,8 +106,8 @@ export type CMD_MessageCommand = CMD_ApplicationCommand<3>;
 export type CMD_EntryPointCommand = CMD_ApplicationCommand<4>;
 
 export type CMD_GetApplicationCommandsQuery = { "with_localizations"?: boolean };
-export type CMD_CreateGlobalApplicationCommandBody<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = CMD_CommandFields & CMD_GlobalCommandFields & CMD_CommandFieldsByType[Type];
-export type CMD_CreateGuildApplicationCommandBody<Type extends CMD_GuildCommandType = CMD_GuildCommandType> = CMD_CommandFields & CMD_CommandFieldsByType[Type];
+export type CMD_CreateGlobalApplicationCommandBody<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = CMD_CreateCommandBody<Type> & CMD_GlobalCommandFields;
+export type CMD_CreateGuildApplicationCommandBody<Type extends CMD_GuildCommandType = CMD_GuildCommandType> = CMD_CreateCommandBody<Type>;
 
 export type CMD_EditGuildApplicationCommandBody = Partial<CMD_CommandFields> & { "description"?: string; "options"?: CMD_ApplicationCommandOptions };
 export type CMD_EditGlobalApplicationCommandBody = Partial<CMD_CommandFields> & CMD_GlobalCommandFields & { "description"?: string } & (
@@ -126,4 +134,8 @@ export type CMD_ApplicationCommandAutocompleteInteraction = CMD_InteractionField
 export type CMD_ApplicationCommandAutocompleteResponse = { "type": 8; "data": { "choices": CMD_ApplicationCommandOptionChoice[] } };
 export type CMD_LaunchActivityResponse = { "type": 12; "data"?: never };
 
-export type CMD_HandlerReturns = string | any;
+type CMD_HandlerResult = string | Pick<MSG_CreateMessageBody, "tts" | "content" | "embeds" | "allowed_mentions" | "flags" | "components" | "attachments" | "poll"> | void;
+
+export type CMD_HandlerReturns = CMD_HandlerResult | Promise<CMD_HandlerResult>;
+
+export type CMD_CommandCreators = ChatInputCommand | UserContextMenuCommand | MessageContextMenuCommand | EntryPointCommand;

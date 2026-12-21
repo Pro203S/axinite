@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { GAT_AuthenticatePayload, GAT_DispatchEvents, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway.js";
+import type { GAT_AuthenticatePayload, GAT_ControlEvents, GAT_DispatchPayload, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway.js";
+import type EventEmitter from "../lib/eventEmitter.js";
 import ws from "./socket";
 
 const fatalCloseCodes = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
@@ -23,7 +24,8 @@ export default class Shard {
         private readonly _token: string,
         private readonly _signal: AbortSignal,
         private readonly _identify: Identify,
-        private readonly _dispatch: (event: GAT_DispatchEvents) => void) { }
+        private readonly _dispatch: (event: GAT_DispatchPayload) => void,
+        private readonly _controlEvents?: EventEmitter<GAT_ControlEvents>) { }
 
     connect(): Promise<void> {
         const started = Promise.withResolvers<void>();
@@ -134,13 +136,16 @@ export default class Shard {
                     break;
                 case 1:
                     sendHeartbeat();
+                    this._controlEvents?.emit("HEARTBEAT", null);
                     break;
                 case 7:
                     close(4000, "Reconnect requested");
+                    this._controlEvents?.emit("RECONNECT", null);
                     break;
                 case 9:
                     if (!payload.d) this.clearSession();
                     close(4000, "Invalid session");
+                    this._controlEvents?.emit("INVALID_SESSION", payload.d);
                     break;
                 case 10: {
                     if (helloReceived) return;
@@ -153,10 +158,12 @@ export default class Shard {
                     clearTimeout(helloTimer);
                     heartbeatTimer = setTimeout(() => heartbeat(interval), Math.random() * interval);
                     authSent.resolve(true);
+                    this._controlEvents?.emit("HELLO", payload.d);
                     break;
                 }
                 case 11:
                     awaitingHeartbeatAck = false;
+                    this._controlEvents?.emit("HEARTBEAT_ACK", null);
                     break;
             }
         });
