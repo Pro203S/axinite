@@ -3,7 +3,7 @@ import EventEmitter from "@/lib/eventEmitter";
 type Events = {
     "open": [],
     "close": [number, string],
-    "payload": [any],
+    "payload": [string],
     "error": [any]
 };
 

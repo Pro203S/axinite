@@ -84,12 +84,12 @@ async function getRetryDelay(response: Response): Promise<number | undefined> {
 }
 
 export default class REST {
-    readonly #authorization: string;
+    readonly authorization: string;
 
-    constructor(token: string, tokenType?: string | null, private readonly version?: number) {
+    constructor(readonly token: string, tokenType?: string | null, private readonly version?: number) {
         if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) throw new RangeError("Discord API version must be a positive integer.");
 
-        this.#authorization = `${tokenType ?? "Bot"} ${token}`;
+        this.authorization = `${tokenType ?? "Bot"} ${token}`;
     }
 
     get<T = any>(path: string, options?: RESTOptions): Promise<T> {
@@ -123,7 +123,7 @@ export default class REST {
         signal?.throwIfAborted();
 
         const headers = new Headers(requestHeaders);
-        headers.set("authorization", this.#authorization);
+        headers.set("authorization", this.authorization);
 
         const requestBody = prepareBody(body, headers);
         const canCache = !doNotCache && method === "GET" && body == null && cache !== "no-store" && cache !== "only-if-cached" && Object.values(fetchOptions).every(value => value === undefined);
