@@ -8,15 +8,15 @@ export type AxiniteConfig = {
     "apiVersion"?: number;
     "appId": string;
     "intents"?: (keyof typeof GatewayIntentBits)[] | number;
+    "shardCount"?: number | "auto";
 };
 
 export default class Axinite {
-    private _rest!: REST;
-    private _gateway!: Gateway;
-    
-    constructor(
-        private config: AxiniteConfig
-    ) { }
+    private readonly _identifyBuckets = new Map<number, Promise<number>>();
+    private _gateway?: Gateway;
+    private _login?: Promise<void>;
+
+    constructor(private config: AxiniteConfig) { }
 
     registerCommand(): Axinite {
         return this;
@@ -31,14 +31,28 @@ export default class Axinite {
     }
 
     async login(): Promise<void> {
-        this._rest = new REST(this.config.token, this.config.tokenType, this.config.apiVersion);
-        this._gateway = new Gateway(this._rest,
-            this.config.intents ?
-            (typeof this.config.intents === "number" ? this.config.intents : GatewayIntentsValue(this.config.intents.map(v => GatewayIntentBits[v]))) : 0);
-        await this._gateway.connect();
+        if (this._login) return this._login;
+
+        const { token, tokenType, apiVersion, intents = 0, shardCount } = this.config;
+        const rest = new REST(token, tokenType, apiVersion);
+        const intentBits = typeof intents === "number" ? intents : GatewayIntentsValue(intents.map(intent => GatewayIntentBits[intent]));
+        const gateway = new Gateway(rest, intentBits, this._identifyBuckets, shardCount, apiVersion);
+        this._gateway = gateway;
+        this._login = gateway.connect().catch(error => {
+            gateway.disconnect();
+            if (this._gateway === gateway) {
+                this._gateway = undefined;
+                this._login = undefined;
+            }
+            throw error;
+        });
+        return this._login;
     }
 
     async logout(): Promise<void> {
+        this._gateway?.disconnect();
+        this._gateway = undefined;
+        this._login = undefined;
 
     }
 }

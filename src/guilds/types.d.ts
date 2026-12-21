@@ -1,0 +1,336 @@
+import type { CNL_Channel, CNL_StageInstance, CNL_Thread, CNL_VoiceState } from "../channels/types";
+import type { USR_AvatarDecorationData, USR_Collectibles, USR_PresenceUpdateData, USR_User } from "../users/types";
+
+export type GLD_Guild = {
+    "id": string;
+    "name": string;
+    "icon": string | null;
+    "icon_hash"?: string | null;
+    "splash": string | null;
+    "discovery_splash": string | null;
+    "owner"?: boolean;
+    "owner_id": string;
+    "permissions"?: string;
+    "region"?: string | null;
+    "afk_channel_id": string | null;
+    "afk_timeout": number;
+    "widget_enabled"?: boolean;
+    "widget_channel_id"?: string | null;
+    "verification_level": 0 | 1 | 2 | 3 | 4;
+    "default_message_notifications": 0 | 1;
+    "explicit_content_filter": 0 | 1 | 2;
+    "roles": GLD_Role[];
+    "emojis": GLD_Emoji[];
+    "features": string[];
+    "mfa_level": 0 | 1;
+    "application_id": string | null;
+    "system_channel_id": string | null;
+    "system_channel_flags": number;
+    "rules_channel_id": string | null;
+    "max_presences"?: number | null;
+    "max_members"?: number;
+    "vanity_url_code": string | null;
+    "description": string | null;
+    "banner": string | null;
+    "premium_tier": 0 | 1 | 2 | 3;
+    "premium_subscription_count"?: number;
+    "preferred_locale": string;
+    "public_updates_channel_id": string | null;
+    "max_video_channel_users"?: number;
+    "max_stage_video_channel_users"?: number;
+    "approximate_member_count"?: number;
+    "approximate_presence_count"?: number;
+    "welcome_screen"?: GLD_WelcomeScreen;
+    "nsfw_level": 0 | 1 | 2 | 3;
+    "stickers"?: GLD_Sticker[];
+    "premium_progress_bar_enabled": boolean;
+    "safety_alerts_channel_id": string | null;
+    "incidents_data": GLD_IncidentsData | null;
+};
+
+export type GLD_WelcomeScreen = {
+    "description": string | null;
+    "welcome_channels": { "channel_id": string; "description": string; "emoji_id": string | null; "emoji_name": string | null }[];
+};
+
+export type GLD_IncidentsData = {
+    "invites_disabled_until": string | null;
+    "dms_disabled_until": string | null;
+    "dm_spam_detected_at"?: string | null;
+    "raid_detected_at"?: string | null;
+};
+
+export type GLD_Role = {
+    "id": string;
+    "name": string;
+    "color": number;
+    "colors": { "primary_color": number; "secondary_color": number | null; "tertiary_color": number | null };
+    "hoist": boolean;
+    "icon"?: string | null;
+    "unicode_emoji"?: string | null;
+    "position": number;
+    "permissions": string;
+    "managed": boolean;
+    "mentionable": boolean;
+    "tags"?: GLD_RoleTags;
+    "flags": number;
+};
+
+export type GLD_RoleTags = {
+    "bot_id"?: string;
+    "integration_id"?: string;
+    "premium_subscriber"?: null;
+    "subscription_listing_id"?: string;
+    "available_for_purchase"?: null;
+    "guild_connections"?: null;
+};
+
+export type GLD_Emoji = {
+    "id": string | null;
+    "name": string | null;
+    "roles"?: string[];
+    "user"?: USR_User;
+    "require_colons"?: boolean;
+    "managed"?: boolean;
+    "animated"?: boolean;
+    "available"?: boolean;
+};
+
+export type GLD_Sticker = {
+    "id": string;
+    "name": string;
+    "format_type": 1 | 2 | 3 | 4;
+    "pack_id"?: string;
+    "description": string | null;
+    "tags": string;
+    "type": 1 | 2;
+    "available"?: boolean;
+    "guild_id"?: string;
+    "user"?: USR_User;
+    "sort_value"?: number;
+};
+
+export type GLD_Member = {
+    "user"?: USR_User;
+    "nick"?: string | null;
+    "avatar"?: string | null;
+    "banner"?: string | null;
+    "roles": string[];
+    "joined_at": string | null;
+    "premium_since"?: string | null;
+    "deaf": boolean;
+    "mute": boolean;
+    "flags": number;
+    "pending"?: boolean;
+    "permissions"?: string;
+    "communication_disabled_until"?: string | null;
+    "avatar_decoration_data"?: USR_AvatarDecorationData | null;
+    "collectibles"?: USR_Collectibles | null;
+};
+
+export type GLD_UnavailableGuild = { "id": string; "unavailable": true };
+
+export type GLD_AvailableGuildCreateData = GLD_Guild & {
+    "unavailable"?: false;
+    "joined_at": string;
+    "large": boolean;
+    "member_count": number;
+    "voice_states": Omit<CNL_VoiceState, "guild_id">[];
+    "members": GLD_Member[];
+    "channels": CNL_Channel[];
+    "threads": CNL_Thread[];
+    "presences": (Pick<USR_PresenceUpdateData, "user"> & Partial<Omit<USR_PresenceUpdateData, "user">>)[];
+    "stage_instances": CNL_StageInstance[];
+    "guild_scheduled_events": GLD_ScheduledEvent[];
+    "soundboard_sounds": GLD_SoundboardSound[];
+};
+
+export type GLD_GuildCreateData = GLD_AvailableGuildCreateData | GLD_UnavailableGuild;
+export type GLD_GuildDeleteData = { "id": string; "unavailable"?: boolean };
+
+export type GLD_UserEventData = { "guild_id": string; "user": USR_User };
+export type GLD_EmojisUpdateData = { "guild_id": string; "emojis": GLD_Emoji[] };
+export type GLD_StickersUpdateData = { "guild_id": string; "stickers": GLD_Sticker[] };
+export type GLD_IntegrationsUpdateData = { "guild_id": string };
+export type GLD_MemberAddData = GLD_Member & GLD_UserEventData;
+export type GLD_MemberUpdateData = GLD_UserEventData & {
+    "roles": string[];
+    "nick"?: string | null;
+    "avatar": string | null;
+    "banner": string | null;
+    "joined_at": string | null;
+    "premium_since"?: string | null;
+    "deaf"?: boolean;
+    "mute"?: boolean;
+    "pending"?: boolean;
+    "communication_disabled_until"?: string | null;
+    "avatar_decoration_data"?: USR_AvatarDecorationData | null;
+    "collectibles"?: USR_Collectibles | null;
+};
+
+export type GLD_MembersChunkData = {
+    "guild_id": string;
+    "members": GLD_Member[];
+    "chunk_index": number;
+    "chunk_count": number;
+    "not_found"?: string[];
+    "presences"?: USR_PresenceUpdateData[];
+    "nonce"?: string;
+};
+
+export type GLD_RoleData = { "guild_id": string; "role": GLD_Role };
+export type GLD_RoleDeleteData = { "guild_id": string; "role_id": string };
+
+export type GLD_ScheduledEvent = {
+    "id": string;
+    "guild_id": string;
+    "channel_id": string | null;
+    "creator_id"?: string | null;
+    "name": string;
+    "description"?: string | null;
+    "scheduled_start_time": string;
+    "scheduled_end_time": string | null;
+    "privacy_level": 2;
+    "status": 1 | 2 | 3 | 4;
+    "entity_type": 1 | 2 | 3;
+    "entity_id": string | null;
+    "entity_metadata": { "location"?: string } | null;
+    "creator"?: USR_User;
+    "user_count"?: number;
+    "image"?: string | null;
+    "recurrence_rule": GLD_ScheduledEventRecurrenceRule | null;
+};
+
+export type GLD_ScheduledEventWeekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export type GLD_ScheduledEventRecurrenceRule = {
+    "start": string;
+    "end": string | null;
+    "frequency": 0 | 1 | 2 | 3;
+    "interval": number;
+    "by_weekday": GLD_ScheduledEventWeekday[] | null;
+    "by_n_weekday": { "n": 1 | 2 | 3 | 4 | 5; "day": GLD_ScheduledEventWeekday }[] | null;
+    "by_month": (1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12)[] | null;
+    "by_month_day": number[] | null;
+    "by_year_day": number[] | null;
+    "count": number | null;
+};
+
+export type GLD_ScheduledEventUserData = { "guild_scheduled_event_id": string; "user_id": string; "guild_id": string };
+
+export type GLD_SoundboardSound = {
+    "name": string;
+    "sound_id": string;
+    "volume": number;
+    "emoji_id": string | null;
+    "emoji_name": string | null;
+    "guild_id"?: string;
+    "available": boolean;
+    "user"?: USR_User;
+};
+
+export type GLD_SoundboardSoundDeleteData = { "sound_id": string; "guild_id": string };
+export type GLD_SoundboardSoundsData = { "guild_id": string; "soundboard_sounds": GLD_SoundboardSound[] };
+
+export type GLD_Integration = {
+    "id": string;
+    "name": string;
+    "type": string;
+    "enabled": boolean;
+    "syncing"?: boolean;
+    "role_id"?: string;
+    "enable_emoticons"?: boolean;
+    "expire_behavior"?: 0 | 1;
+    "expire_grace_period"?: number;
+    "user"?: USR_User;
+    "account": { "id": string; "name": string };
+    "synced_at"?: string;
+    "subscriber_count"?: number;
+    "revoked"?: boolean;
+    "application"?: { "id": string; "name": string; "icon": string | null; "description": string; "bot"?: USR_User };
+    "scopes"?: string[];
+};
+
+export type GLD_IntegrationData = Omit<GLD_Integration, "user"> & { "guild_id": string };
+export type GLD_IntegrationDeleteData = { "id": string; "guild_id": string; "application_id"?: string };
+
+export type GLD_AutoModerationTriggerType = 1 | 3 | 4 | 5 | 6;
+
+export type GLD_AutoModerationTriggerMetadata = {
+    "keyword_filter"?: string[];
+    "regex_patterns"?: string[];
+    "presets"?: (1 | 2 | 3)[];
+    "allow_list"?: string[];
+    "mention_total_limit"?: number;
+    "mention_raid_protection_enabled"?: boolean;
+};
+
+export type GLD_AutoModerationAction =
+    { "type": 1; "metadata"?: { "custom_message"?: string | null } } |
+    { "type": 2; "metadata": { "channel_id": string } } |
+    { "type": 3; "metadata": { "duration_seconds": number } } |
+    { "type": 4; "metadata"?: Record<string, never> };
+
+export type GLD_AutoModerationRule = {
+    "id": string;
+    "guild_id": string;
+    "name": string;
+    "creator_id": string;
+    "event_type": 1 | 2;
+    "trigger_type": GLD_AutoModerationTriggerType;
+    "trigger_metadata": GLD_AutoModerationTriggerMetadata;
+    "actions": GLD_AutoModerationAction[];
+    "enabled": boolean;
+    "exempt_roles": string[];
+    "exempt_channels": string[];
+};
+
+export type GLD_AutoModerationActionExecutionData = {
+    "guild_id": string;
+    "action": GLD_AutoModerationAction;
+    "rule_id": string;
+    "rule_trigger_type": GLD_AutoModerationTriggerType;
+    "user_id": string;
+    "channel_id"?: string;
+    "message_id"?: string;
+    "alert_system_message_id"?: string;
+    "content"?: string;
+    "matched_keyword": string | null;
+    "matched_content"?: string | null;
+};
+
+export type GLD_AuditLogEntry = {
+    "target_id": string | null;
+    "changes"?: GLD_AuditLogChange[];
+    "user_id": string | null;
+    "id": string;
+    "action_type": number;
+    "options"?: GLD_AuditLogOptions;
+    "reason"?: string;
+};
+
+export type GLD_AuditLogChange = {
+    "key": string;
+    "new_value"?: GLD_AuditLogValue;
+    "old_value"?: GLD_AuditLogValue;
+};
+
+export type GLD_AuditLogValue = string | number | boolean | null | GLD_AuditLogValue[] | { [key: string]: GLD_AuditLogValue };
+
+export type GLD_AuditLogOptions = {
+    "application_id"?: string;
+    "auto_moderation_rule_name"?: string;
+    "auto_moderation_rule_trigger_type"?: string;
+    "channel_id"?: string;
+    "count"?: string;
+    "delete_member_days"?: string;
+    "id"?: string;
+    "members_removed"?: string;
+    "message_id"?: string;
+    "role_name"?: string;
+    "type"?: string;
+    "integration_type"?: string;
+    "status"?: string;
+};
+
+export type GLD_AuditLogEntryCreateData = GLD_AuditLogEntry & { "guild_id": string };
