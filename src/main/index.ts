@@ -1,9 +1,12 @@
 import type { GAT_CommandInteraction, GAT_Interaction, GAT_ReadyData } from "../api/gateway.js";
 import REST from "../api/REST.js";
 import type ChatInputCommand from "../commands/chatInput.js";
+import MapCommands from "../commands/mapper.js";
 import type { CMD_HandlerReturns } from "../commands/types.js";
 import Gateway from "../gateway/index.js";
 import { GatewayIntentBits, GatewayIntentsValue } from "../gateway/intent.js";
+import data from "../lib/data.js";
+import { hash } from "../lib/hash.js";
 import type { USR_PresenceUpdateData } from "../users/types.js";
 
 export type { GAT_ReadyData, USR_PresenceUpdateData };
@@ -21,18 +24,17 @@ export default class Axinite {
     private readonly _identifyBuckets = new Map<number, Promise<number>>();
     private _gateway?: Gateway;
     private _login?: { started: Promise<void>; ready: Promise<GAT_ReadyData> };
-    private _commandHandlers: Record<string, ((interaction: GAT_CommandInteraction) => any)[]> = {};
+    private _commandHandlers: Record<string, { info: ChatInputCommand, handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns }> = {};
+    private _rest!: REST;
 
-    constructor(private config: AxiniteConfig) { }
+    constructor(private config: AxiniteConfig) {
+        this._rest = new REST(config.token, config.tokenType, config.apiVersion);
+    }
 
     registerCommand(info: ChatInputCommand, handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns): Axinite {
         const cmd = info.getJSON();
 
-        if (!this._commandHandlers[cmd.name])
-            this._commandHandlers[cmd.name] = [];
-
-        //@ts-ignore 오류가나겠어~
-        this._commandHandlers[cmd.name].push(handler);
+        this._commandHandlers[cmd.name] = { info, handler };
         return this;
     }
 
@@ -46,7 +48,7 @@ export default class Axinite {
 
     setPresence(data: USR_PresenceUpdateData): void {
         if (!this._gateway) throw new Error("Gateway is not connected.");
-        
+
         this._gateway.send({
             "op": 3,
             "d": data
@@ -54,15 +56,20 @@ export default class Axinite {
     }
 
     async login(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {
-        // TODO: 커맨드 등록
+        const previousCommandMap = await data.get("commands");
+        const commandInfos = Object.entries(this._commandHandlers).map(v => v[1]["info"]);
+        const commandMap = MapCommands(commandInfos);
+        if (previousCommandMap !== commandMap) {
+            await this._rest.put(`/applications/${this.config.appId}/commands`, {
+                "body": commandInfos.map(v => v.getJSON())
+            });
+            await data.set("commands", commandMap);
+        }
 
-        
-        // gateway 연결
         if (!this._login) {
-            const { token, tokenType, apiVersion, intents = 0, shardCount } = this.config;
-            const rest = new REST(token, tokenType, apiVersion);
+            const { apiVersion, intents = 0, shardCount } = this.config;
             const intentBits = typeof intents === "number" ? intents : GatewayIntentsValue(intents.map(intent => GatewayIntentBits[intent]));
-            const gateway = new Gateway(rest, intentBits, this._identifyBuckets, shardCount, apiVersion);
+            const gateway = new Gateway(this._rest, intentBits, this._identifyBuckets, shardCount, apiVersion);
             this._gateway = gateway;
 
             const firstReady = gateway.waitFor("READY");
@@ -81,7 +88,7 @@ export default class Axinite {
                 }
             });
             // Login calls without a handler only await the Gateway startup.
-            void ready.catch(() => {});
+            void ready.catch(() => { });
         }
 
         const login = this._login;

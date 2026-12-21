@@ -140,13 +140,19 @@ export default class REST {
 
         for (let retries = 0; ; retries++) {
             const response = await fetch(url.href, init);
+            const status = response.status;
+            if (Math.floor(status / 100) !== 2 && status !== 429) {
+                const json = await response.json() as { "code": number, "message": string };
 
-            if (response.status === 429 && canRetry && retries < maxRateLimitRetries) {
+                throw new Error(`Discord REST Error: ${status} ${method} ${path} | ${json.code ? `${json.code} ${json.message}` : JSON.stringify(json, null, 4)}`);
+            }
+
+            if (status === 429 && canRetry && retries < maxRateLimitRetries) {
                 const delay = await getRetryDelay(response);
 
                 if (delay !== undefined && delay <= 2_147_483_647) {
                     void response.body?.cancel().catch(() => {});
-                    await sleep(Math.ceil(delay), undefined, { signal: signal ?? undefined });
+                    await sleep(Math.ceil(delay) + 727, undefined, { signal: signal ?? undefined });
                     continue;
                 }
             }

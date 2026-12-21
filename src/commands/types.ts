@@ -126,4 +126,4 @@ export type CMD_ApplicationCommandAutocompleteInteraction = CMD_InteractionField
 export type CMD_ApplicationCommandAutocompleteResponse = { "type": 8; "data": { "choices": CMD_ApplicationCommandOptionChoice[] } };
 export type CMD_LaunchActivityResponse = { "type": 12; "data"?: never };
 
-export type CMD_HandlerReturns = string | void;
+export type CMD_HandlerReturns = string | any;
