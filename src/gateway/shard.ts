@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { GAT_AuthenticatePayload, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway";
+import type { GAT_AuthenticatePayload, GAT_DispatchEvents, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway.js";
 import ws from "./socket";
 
 const fatalCloseCodes = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
@@ -11,10 +11,19 @@ type Identify = (open: () => Promise<boolean>) => Promise<boolean>;
 
 export default class Shard {
     private _closeSocket?: (code: number, reason: string) => void;
+    private _readySocket?: ws;
     private _session?: GAT_ReadyData;
     private _sequence: number | null = null;
 
-    constructor(private readonly _shard: ShardInfo, private readonly _url: string, private readonly _version: number, private readonly _intents: number, private readonly _token: string, private readonly _signal: AbortSignal, private readonly _identify: Identify) { }
+    constructor(
+        private readonly _shard: ShardInfo,
+        private readonly _url: string,
+        private readonly _version: number,
+        private readonly _intents: number,
+        private readonly _token: string,
+        private readonly _signal: AbortSignal,
+        private readonly _identify: Identify,
+        private readonly _dispatch: (event: GAT_DispatchEvents) => void) { }
 
     connect(): Promise<void> {
         const started = Promise.withResolvers<void>();
@@ -31,6 +40,10 @@ export default class Shard {
 
     disconnect(): void {
         this._closeSocket?.(1000, "Logged out");
+    }
+
+    send(data: { op: number; d: unknown }): void {
+        this._readySocket?.send(data);
     }
 
     private async run(onAuthSent: () => void): Promise<void> {
@@ -78,6 +91,7 @@ export default class Shard {
         const close = (code: number, reason: string, remote = false) => {
             if (this._closeSocket !== close) return;
             this._closeSocket = undefined;
+            this._readySocket = undefined;
             clearTimeout(helloTimer);
             clearTimeout(heartbeatTimer);
             if (!remote) socket.disconnect(code);
@@ -115,6 +129,8 @@ export default class Shard {
                 case 0:
                     this._sequence = payload.s;
                     if (payload.t === "READY") this._session = payload.d;
+                    if (payload.t === "READY" || payload.t === "RESUMED") this._readySocket = socket;
+                    this._dispatch(payload);
                     break;
                 case 1:
                     sendHeartbeat();

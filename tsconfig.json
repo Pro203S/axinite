@@ -6,9 +6,6 @@
         "module": "Preserve",
         "moduleDetection": "force",
         "types": ["bun"],
-        "paths": {
-            "@/*": ["./src/*"]
-        },
 
         // Bundler mode
         "moduleResolution": "bundler",

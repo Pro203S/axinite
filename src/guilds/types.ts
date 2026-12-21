@@ -1,5 +1,5 @@
-import type { CNL_Channel, CNL_StageInstance, CNL_Thread, CNL_VoiceState } from "../channels/types";
-import type { USR_AvatarDecorationData, USR_Collectibles, USR_PresenceUpdateData, USR_User } from "../users/types";
+import type { CNL_Channel, CNL_StageInstance, CNL_Thread, CNL_VoiceState } from "../channels/types.js";
+import type { USR_AvatarDecorationData, USR_Collectibles, USR_Presence, USR_User } from "../users/types.js";
 
 export type GLD_Guild = {
     "id": string;
@@ -139,7 +139,7 @@ export type GLD_AvailableGuildCreateData = GLD_Guild & {
     "members": GLD_Member[];
     "channels": CNL_Channel[];
     "threads": CNL_Thread[];
-    "presences": (Pick<USR_PresenceUpdateData, "user"> & Partial<Omit<USR_PresenceUpdateData, "user">>)[];
+    "presences": (Pick<USR_Presence, "user"> & Partial<Omit<USR_Presence, "user">>)[];
     "stage_instances": CNL_StageInstance[];
     "guild_scheduled_events": GLD_ScheduledEvent[];
     "soundboard_sounds": GLD_SoundboardSound[];
@@ -174,7 +174,7 @@ export type GLD_MembersChunkData = {
     "chunk_index": number;
     "chunk_count": number;
     "not_found"?: string[];
-    "presences"?: USR_PresenceUpdateData[];
+    "presences"?: USR_Presence[];
     "nonce"?: string;
 };
 

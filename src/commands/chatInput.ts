@@ -1,0 +1,66 @@
+import { PermissionBits, PermissionsValue } from "./permissions.js";
+import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandSubcommand, CMD_ApplicationCommandSubcommandGroup, CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./types.js";
+
+function isSubcommandOrGroup(option: CMD_ApplicationCommandOption): option is CMD_ApplicationCommandSubcommand | CMD_ApplicationCommandSubcommandGroup {
+    return option.type === 1 || option.type === 2;
+}
+
+export default class ChatInputCommand {
+    private _body: Partial<typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<1> : CMD_CreateGuildApplicationCommandBody<1>> = {};
+
+    constructor(private guildId?: string) { }
+
+    name(name: string): typeof this;
+    name(localizations: CMD_Localizations): typeof this;
+    name(data: CMD_Localizations | string) {
+        if (typeof data === "string") {
+            this._body.name = data;
+            return this;
+        }
+
+        this._body.name_localizations = data;
+        return this;
+    }
+
+    description(description: string): typeof this;
+    description(localizations: CMD_Localizations): typeof this;
+    description(data: CMD_Localizations | string) {
+        if (typeof data === "string") {
+            this._body.description = data;
+            return this;
+        }
+
+        this._body.description_localizations = data;
+        return this;
+    }
+
+    nsfw(nsfw?: boolean): typeof this {
+        this._body.nsfw = nsfw ?? false;
+        this._body.default_member_permissions
+        return this;
+    }
+
+    defaultMemberPermissions(permissions: (keyof typeof PermissionBits)[]) {
+        this._body.default_member_permissions = PermissionsValue(permissions.map(v => PermissionBits[v])).toString();
+        return this;
+    }
+
+    option(option: CMD_ApplicationCommandOption): this {
+        const options: readonly CMD_ApplicationCommandOption[] = this._body.options ?? [];
+        if (isSubcommandOrGroup(option)) {
+            if (options.every(isSubcommandOrGroup)) {
+                this._body.options = [...options, option];
+                return this;
+            }
+        } else if (options.every(current => !isSubcommandOrGroup(current))) {
+            this._body.options = [...options, option];
+            return this;
+        }
+
+        throw new TypeError("Command options cannot mix parameters with subcommands or subcommand groups.");
+    }
+
+    getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<1> : CMD_CreateGuildApplicationCommandBody<1> {
+        return this._body as typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<1> : CMD_CreateGuildApplicationCommandBody<1>;
+    }
+}

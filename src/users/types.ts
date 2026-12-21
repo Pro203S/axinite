@@ -38,12 +38,19 @@ export type USR_PrimaryGuild = {
 
 export type USR_PresenceStatus = "online" | "idle" | "dnd" | "offline";
 
-export type USR_PresenceUpdateData = {
+export type USR_Presence = {
     "user": Pick<USR_User, "id"> & Partial<Omit<USR_User, "id">>;
     "guild_id": string;
     "status": USR_PresenceStatus;
     "activities": USR_Activity[];
     "client_status": Partial<Record<"desktop" | "mobile" | "web" | "vr", Exclude<USR_PresenceStatus, "offline">>>;
+};
+
+export type USR_PresenceUpdateData = {
+    "since"?: number, // unix time ms
+    "activities": USR_Activity[],
+    "status": USR_PresenceStatus,
+    "afk": boolean
 };
 
 export type USR_Activity = {

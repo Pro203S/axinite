@@ -1,7 +1,7 @@
-import type { GAT_Application, GAT_AuthorizingIntegrationOwners, GAT_ResolvedData } from "../api/gateway";
-import type { CNL_ChannelType, CNL_Thread } from "../channels/types";
-import type { GLD_Emoji, GLD_Member, GLD_Sticker } from "../guilds/types";
-import type { USR_User } from "../users/types";
+import type { GAT_Application, GAT_AuthorizingIntegrationOwners, GAT_ResolvedData } from "../api/gateway.js";
+import type { CNL_ChannelType, CNL_Thread } from "../channels/types.js";
+import type { GLD_Emoji, GLD_Member, GLD_Sticker } from "../guilds/types.js";
+import type { USR_User } from "../users/types.js";
 
 export type MSG_PartialEmoji = Pick<GLD_Emoji, "id" | "name" | "animated">;
 export type MSG_MessageAuthor = Pick<USR_User, "id" | "username" | "avatar"> & Partial<Omit<USR_User, "id" | "username" | "avatar">>;
@@ -46,6 +46,55 @@ export type MSG_Message = {
     "call"?: { "participants": string[]; "ended_timestamp"?: string | null };
     "shared_client_theme"?: MSG_SharedClientTheme;
     "actor"?: USR_User;
+};
+
+/** JSON body for POST /channels/{channel.id}/messages or the payload_json field of a multipart request. */
+export type MSG_CreateMessageBody = {
+    "content"?: string;
+    "nonce"?: number | string;
+    "tts"?: boolean;
+    "embeds"?: MSG_CreateMessageEmbed[];
+    "allowed_mentions"?: MSG_AllowedMentions;
+    "message_reference"?: MSG_CreateMessageReference;
+    "components"?: MSG_Component[];
+    "sticker_ids"?: string[];
+    "attachments"?: MSG_CreateMessageAttachment[];
+    "flags"?: number;
+    "enforce_nonce"?: boolean;
+    "poll"?: MSG_PollCreateRequest;
+    "shared_client_theme"?: MSG_SharedClientTheme;
+};
+
+export type MSG_AllowedMentions = {
+    "parse"?: ("roles" | "users" | "everyone")[];
+    "roles"?: string[];
+    "users"?: string[];
+    "replied_user"?: boolean;
+};
+
+export type MSG_CreateMessageReference = Pick<MSG_MessageReference, "guild_id" | "fail_if_not_exists"> & { "message_id": string } & (
+    { "type"?: 0; "channel_id"?: string } |
+    { "type": 1; "channel_id": string }
+);
+
+export type MSG_CreateMessageAttachment = Pick<MSG_Attachment, "description" | "duration_secs" | "waveform"> & {
+    "id": string | number;
+    "filename"?: string;
+    "title"?: string;
+    "is_spoiler"?: boolean;
+};
+
+export type MSG_CreateMessageEmbed = Pick<MSG_Embed, "title" | "description" | "url" | "timestamp" | "color" | "fields"> & {
+    "footer"?: Pick<NonNullable<MSG_Embed["footer"]>, "text" | "icon_url">;
+    "image"?: Pick<MSG_EmbedImage, "url" | "description">;
+    "thumbnail"?: Pick<MSG_EmbedImage, "url" | "description">;
+    "author"?: Pick<NonNullable<MSG_Embed["author"]>, "name" | "url" | "icon_url">;
+};
+
+export type MSG_PollCreateRequest = Partial<Pick<MSG_Poll, "allow_multiselect" | "layout_type">> & {
+    "question": { "text": string };
+    "answers": { "poll_media": MSG_PollMedia }[];
+    "duration"?: number;
 };
 
 export type MSG_MessageCreateData = Omit<MSG_Message, "mentions"> & {

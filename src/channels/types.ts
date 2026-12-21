@@ -1,6 +1,6 @@
-import type { GAT_Application } from "../api/gateway";
-import type { GLD_Emoji, GLD_Member } from "../guilds/types";
-import type { USR_PresenceUpdateData, USR_User } from "../users/types";
+import type { GAT_Application } from "../api/gateway.js";
+import type { GLD_Emoji, GLD_Member } from "../guilds/types.js";
+import type { USR_Presence, USR_User } from "../users/types.js";
 
 export type CNL_ChannelType = 0 | 1 | 2 | 3 | 4 | 5 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
 
@@ -99,7 +99,7 @@ export type CNL_ThreadMembersUpdateData = {
     "id": string;
     "guild_id": string;
     "member_count": number;
-    "added_members"?: (CNL_ThreadMember & { "member": GLD_Member; "presence": USR_PresenceUpdateData | null })[];
+    "added_members"?: (CNL_ThreadMember & { "member": GLD_Member; "presence": USR_Presence | null })[];
     "removed_member_ids"?: string[];
 };
 

@@ -1,19 +1,99 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type REST from "../api/REST";
-import type { GET_GatewayBot } from "../api/gateway";
+import type REST from "../api/REST.js";
+import type { GAT_DispatchEvents, GAT_SendEvents, GET_GatewayBot } from "../api/gateway.js";
+import EventEmitter from "../lib/eventEmitter";
 import Shard from "./shard";
 
 const identifyInterval = 5_000;
 
+type DispatchData = { [Event in GAT_DispatchEvents as Event["t"]]: Event["d"] };
+type DispatchArgs = { [Event in keyof DispatchData]: [data: DispatchData[Event]] };
+
 export default class Gateway {
     private readonly _controller = new AbortController();
+    private readonly _dispatch = new EventEmitter<DispatchArgs>();
     private readonly _shards: Shard[] = [];
     private readonly _pendingIdentifies = new Set<Promise<boolean>>();
+    private _totalShards = 0;
     private _remainingStarts = 0;
     private _resetAt = 0;
     private _refresh?: Promise<GET_GatewayBot | void>;
 
     constructor(private readonly _rest: REST, private readonly _intents: number, private readonly _identifyBuckets: Map<number, Promise<number>>, private readonly _shardCount: number | "auto" = "auto", private readonly _version = 10) { }
+
+    onDispatch<K extends keyof DispatchData>(eventName: K, handler: (data: DispatchData[K]) => void): void {
+        this._dispatch.addListener(eventName, handler);
+    }
+
+    offDispatch<K extends keyof DispatchData>(eventName: K, handler: (data: DispatchData[K]) => void): void {
+        this._dispatch.removeListener(eventName, handler);
+    }
+
+    send(data: GAT_SendEvents): void {
+        const { op, d } = data;
+        if (op === 2 || op === 6) {
+            throw new Error("Discord Gateway manages Identify and Resume during connection setup.");
+        }
+        if (this._totalShards === 0) return;
+
+        const count = BigInt(this._totalShards);
+        const shardId = (guildId: string) => Number((BigInt(guildId) >> 22n) % count);
+        switch (op) {
+            case 3:
+                for (const shard of this._shards) shard.send(data);
+                break;
+            case 4:
+                this._shards[shardId(d.guild_id)]?.send({ ...data, d: { ...d, channel_id: d.channel_id ?? null } });
+                break;
+            case 8:
+                this._shards[shardId(d.guild_id)]?.send(data);
+                break;
+            case 31:
+                for (const [id, guildIds] of Map.groupBy(d.guild_ids, shardId)) {
+                    this._shards[id]?.send({ ...data, d: { ...d, guild_ids: guildIds } });
+                }
+                break;
+            case 43:
+                for (const guildId of d.guild_ids) {
+                    this._shards[shardId(guildId)]?.send({ ...data, d: { guild_id: guildId, fields: d.fields } });
+                }
+                break;
+        }
+    }
+
+    async waitFor<K extends keyof DispatchData>(eventName: K, timeout?: number): Promise<DispatchData[K]> {
+        const signal = this._controller.signal;
+        signal.throwIfAborted();
+        if (timeout !== undefined && (!Number.isFinite(timeout) || timeout < 0 || timeout > 2_147_483_647)) {
+            throw new RangeError("Dispatch timeout must be between 0 and 2147483647 milliseconds.");
+        }
+
+        return new Promise((resolve, reject) => {
+            let timer: NodeJS.Timeout | undefined;
+            const cleanup = () => {
+                this.offDispatch(eventName, onDispatch);
+                signal.removeEventListener("abort", onAbort);
+                clearTimeout(timer);
+            };
+            const onDispatch = (data: DispatchData[K]) => {
+                cleanup();
+                resolve(data);
+            };
+            const onAbort = () => {
+                cleanup();
+                reject(signal.reason);
+            };
+
+            this.onDispatch(eventName, onDispatch);
+            signal.addEventListener("abort", onAbort, { once: true });
+            if (timeout !== undefined) {
+                timer = setTimeout(() => {
+                    cleanup();
+                    reject(new Error(`Timed out waiting for Discord Gateway dispatch ${eventName}.`));
+                }, timeout);
+            }
+        });
+    }
 
     async connect(): Promise<void> {
         if (this._shardCount !== "auto" && (!Number.isSafeInteger(this._shardCount) || this._shardCount < 1)) {
@@ -27,12 +107,18 @@ export default class Gateway {
         }
 
         const signal = this._controller.signal;
+        signal.throwIfAborted();
+        this._totalShards = count;
+        const dispatch = (event: GAT_DispatchEvents) => {
+            // The Dispatch payload pairs the event name with its data.
+            this._dispatch.emit(event.t, ...([event.d] as DispatchArgs[typeof event.t]));
+        };
         for (let firstId = 0; firstId < count; firstId += limits.max_concurrency) {
             signal.throwIfAborted();
             const batch: Shard[] = [];
             for (let id = firstId; id < Math.min(firstId + limits.max_concurrency, count); id++) {
                 const identify = (open: () => Promise<boolean>) => this.queueIdentify(id % limits.max_concurrency, open);
-                batch.push(new Shard([id, count], url, this._version, this._intents, this._rest.token, signal, identify));
+                batch.push(new Shard([id, count], url, this._version, this._intents, this._rest.token, signal, identify, dispatch));
             }
             this._shards.push(...batch);
             await Promise.all(batch.map(shard => shard.connect()));
@@ -42,8 +128,10 @@ export default class Gateway {
 
     disconnect(): void {
         this._controller.abort();
+        this._dispatch.removeAllListeners();
         for (const shard of this._shards) shard.disconnect();
         this._shards.length = 0;
+        this._totalShards = 0;
     }
 
     private async getGateway(): Promise<GET_GatewayBot> {

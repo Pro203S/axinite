@@ -3,20 +3,20 @@ import type {
     CNL_StageInstance, CNL_Thread, CNL_ThreadCreateData, CNL_ThreadDeleteData, CNL_ThreadListSyncData, CNL_ThreadMemberUpdateData,
     CNL_ThreadMembersUpdateData, CNL_VoiceChannelEffectSendData, CNL_VoiceChannelStartTimeUpdateData, CNL_VoiceChannelStatusUpdateData,
     CNL_VoiceServerUpdateData, CNL_VoiceState, CNL_WebhooksUpdateData
-} from "../channels/types";
+} from "../channels/types.js";
 import type {
     GLD_AuditLogEntryCreateData, GLD_AutoModerationActionExecutionData, GLD_AutoModerationRule, GLD_EmojisUpdateData, GLD_Guild,
     GLD_GuildCreateData, GLD_GuildDeleteData, GLD_IntegrationData, GLD_IntegrationDeleteData, GLD_IntegrationsUpdateData, GLD_Member,
     GLD_MemberAddData, GLD_MemberUpdateData, GLD_MembersChunkData, GLD_Role, GLD_RoleData, GLD_RoleDeleteData, GLD_ScheduledEvent,
     GLD_ScheduledEventUserData, GLD_SoundboardSound, GLD_SoundboardSoundDeleteData, GLD_SoundboardSoundsData, GLD_StickersUpdateData,
     GLD_UnavailableGuild, GLD_UserEventData
-} from "../guilds/types";
+} from "../guilds/types.js";
 import type {
     MSG_Attachment, MSG_ComponentInteractionData, MSG_Message, MSG_MessageCreateData, MSG_MessageDeleteBulkData, MSG_MessageDeleteData,
     MSG_MessageUpdateData, MSG_ModalSubmitData, MSG_PollVoteData, MSG_ReactionAddData, MSG_ReactionRemoveAllData,
     MSG_ReactionRemoveData, MSG_ReactionRemoveEmojiData, MSG_TypingStartData
-} from "../messages/types";
-import type { USR_PresenceUpdateData, USR_User } from "../users/types";
+} from "../messages/types.js";
+import type { USR_Presence, USR_PresenceUpdateData, USR_User } from "../users/types.js";
 
 export interface GET_GatewayBot {
     "url": string,
@@ -188,6 +188,10 @@ export type GAT_Interaction = GAT_InteractionBase & (
     { "type": 5; "data": MSG_ModalSubmitData }
 );
 
+export type GAT_CommandInteraction = GAT_InteractionBase & GAT_CommandInteractionData;
+export type GAT_ComponentInteractionInteraction = GAT_InteractionBase & MSG_ComponentInteractionData;
+export type GAT_ModalSubmitInteraction = GAT_InteractionBase & MSG_ModalSubmitData;
+
 export type GAT_RateLimitedData = {
     "opcode": 8;
     "retry_after": number;
@@ -257,7 +261,7 @@ export type GAT_DispatchEvents =
     GAT_GatewayPayload<true, MSG_ReactionRemoveData, "MESSAGE_REACTION_REMOVE"> |
     GAT_GatewayPayload<true, MSG_ReactionRemoveAllData, "MESSAGE_REACTION_REMOVE_ALL"> |
     GAT_GatewayPayload<true, MSG_ReactionRemoveEmojiData, "MESSAGE_REACTION_REMOVE_EMOJI"> |
-    GAT_GatewayPayload<true, USR_PresenceUpdateData, "PRESENCE_UPDATE"> |
+    GAT_GatewayPayload<true, USR_Presence, "PRESENCE_UPDATE"> |
     GAT_GatewayPayload<true, CNL_StageInstance, "STAGE_INSTANCE_CREATE"> |
     GAT_GatewayPayload<true, CNL_StageInstance, "STAGE_INSTANCE_UPDATE"> |
     GAT_GatewayPayload<true, CNL_StageInstance, "STAGE_INSTANCE_DELETE"> |
@@ -282,6 +286,55 @@ export type GAT_ReceiveEvents =
     GAT_GatewayPayload<false, boolean, 9> |
     GAT_GatewayPayload<false, { "heartbeat_interval": number; }, 10> |
     GAT_GatewayPayload<false, null, 11>;
+
+type WithoutSequence<Payload> = Payload extends unknown ? Omit<Payload, "s"> : never;
+
+export type GAT_SendEvents =
+    WithoutSequence<GAT_GatewayPayload<false, {
+        "token": string,
+        "properties": {
+            "os": string,
+            "browser": "axinite",
+            "device": "axinite"
+        },
+        "compress": boolean,
+        "large_threshold": number,
+        "shard": [number, number],
+        "intents": number
+    }, 2> |
+    // resume
+    GAT_GatewayPayload<false, {
+        "token": string,
+        "session_id": string,
+        "seq": number
+    }, 6> |
+    // request guild
+    GAT_GatewayPayload<false, {
+        "guild_id": string,
+        "query"?: string,
+        "limit": number,
+        "presences"?: boolean,
+        "user_ids"?: string[],
+        "nonce"?: string
+    }, 8> |
+    // request soundboard
+    GAT_GatewayPayload<false, {
+        "guild_ids": string[]
+    }, 31> |
+    // channel please
+    GAT_GatewayPayload<false, {
+        "guild_ids": string[],
+        "fields": ("status" | "voice_start_time")[]
+    }, 43> |
+    // update voice state
+    GAT_GatewayPayload<false, {
+        "guild_id": string,
+        "channel_id"?: string,
+        "self_mute": boolean,
+        "self_deaf": boolean
+    }, 4> |
+    // update presence
+    GAT_GatewayPayload<false, USR_PresenceUpdateData, 3>>;
 
 export type GAT_AuthenticatePayload =
     GAT_GatewayPayload<false, { "token": string; "intents": number; "properties": { "os": string; "browser": string; "device": string }; "shard": [number, number] }, 2> |

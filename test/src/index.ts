@@ -1,6 +1,10 @@
-import Axinite from "../../dist";
+import Axinite, { ChatInputCommand } from "../../dist";
 import { config } from "./env";
 
 const app = new Axinite(config);
 
-app.login();
+app.registerCommand(new ChatInputCommand(), (interaction) => {
+    return "asdf";
+});
+
+await app.login(({ user }) => console.log(`${user.username}#${user.discriminator}로 로그인!`));

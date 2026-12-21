@@ -1,5 +1,5 @@
 export default class EventEmitter<Events extends Record<string, any[]> = {}> {
-    private _handler: { [K in keyof Events]?: Function[] } = {};
+    private _handler: { [K in keyof Events]?: Function[] } = Object.create(null);
 
     addListener<K extends keyof Events>(keyName: K, handler: (...args: Events[K]) => void) {
         if (!this._handler[keyName]) this._handler[keyName] = [];
@@ -19,13 +19,14 @@ export default class EventEmitter<Events extends Record<string, any[]> = {}> {
             return;
         }
 
-        this._handler = {};
+        this._handler = Object.create(null);
     }
 
     emit<K extends keyof Events>(keyName: K, ...args: Events[K]) {
-        if (!this._handler[keyName]) return;
+        const handlers = this._handler[keyName];
+        if (!handlers) return;
 
-        for (const handler of this._handler[keyName]) {
+        for (const handler of [...handlers]) {
             handler(...args);
         }
     }
