@@ -17,7 +17,8 @@
     "start": "bun ./src/index.ts",
     "dev": "bun --watch run start",
     "build": "tsgo",
-    "watch": "tsgo --watch"
+    "watch": "tsgo --watch",
+    "test": "bun ./test/src/index.ts"
   },
   "repository": {
     "type": "git",
