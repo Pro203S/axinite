@@ -1,0 +1,42 @@
+{
+  "name": "axinite",
+  "version": "0.0.0",
+  "description": "A cool way to build Discord bots.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "author": "Pro203S",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "start": "bun ./src/index.ts",
+    "dev": "bun --watch run start",
+    "build": "tsgo",
+    "watch": "tsgo --watch"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pro203S/axinite.git"
+  },
+  "keywords": [
+    "discord",
+    "bot",
+    "bun"
+  ],
+  "homepage": "https://github.com/Pro203S/axinite",
+  "bugs": {
+    "url": "https://github.com/Pro203S/axinite/issues"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@typescript/native-preview": "^7.0.0-dev.20260707.2"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}
