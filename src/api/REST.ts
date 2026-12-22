@@ -86,7 +86,12 @@ async function getRetryDelay(response: Response): Promise<number | undefined> {
 export default class REST {
     readonly authorization: string;
 
-    constructor(readonly token: string, tokenType?: string | null, private readonly version?: number) {
+    constructor(
+        readonly token: string,
+        readonly applicationId: string,
+        tokenType?: string | null,
+        private readonly version?: number
+    ) {
         if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) throw new RangeError("Discord API version must be a positive integer.");
 
         this.authorization = `${tokenType ?? "Bot"} ${token}`;
@@ -115,7 +120,7 @@ export default class REST {
     private async request<T>(method: "GET" | "DELETE" | "PUT" | "POST" | "PATCH", path: string, options: RESTOptions = {}): Promise<T> {
         if (!path.startsWith("/")) throw new TypeError("Discord REST paths must start with a slash.");
 
-        const apiPath = this.version === undefined ? "/api" : `/api/v${this.version}`;
+        const apiPath = this.version === undefined ? "/api/v10" : `/api/v${this.version}`;
         const url = new URL(`${apiOrigin}${apiPath}${path}`);
         if (!url.pathname.startsWith(`${apiPath}/`)) throw new TypeError("Discord REST paths must stay under the API base path.");
 
@@ -144,7 +149,7 @@ export default class REST {
             if (Math.floor(status / 100) !== 2 && status !== 429) {
                 const json = await response.json() as { "code": number, "message": string };
 
-                throw new Error(`Discord REST Error: ${status} ${method} ${path} ${JSON.stringify(json, null, 4)}`);
+                throw new Error(`Discord REST Error: ${status} ${method} ${path}\n${JSON.stringify(json, null, 4)}`);
             }
 
             if (status === 429 && canRetry && retries < maxRateLimitRetries) {

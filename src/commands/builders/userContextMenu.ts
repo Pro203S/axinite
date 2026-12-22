@@ -1,10 +1,10 @@
-import { PermissionBits, PermissionsValue } from "./permissions.js";
-import type { CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./types.js";
+import { PermissionBits, PermissionsValue } from "./../permissions.js";
+import type { CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
-export default class MessageContextMenuCommand {
-    private _body: Partial<typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<3> : CMD_CreateGuildApplicationCommandBody<3>> = {};
+export default class UserContextMenuCommand {
+    private _body: Partial<typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2>> = {};
 
-    constructor(private guildId?: string) { this._body.type = 3; }
+    constructor(private guildId?: string) { this._body.type = 2; }
 
     name(name: string): typeof this;
     name(localizations: CMD_Localizations): typeof this;
@@ -22,7 +22,7 @@ export default class MessageContextMenuCommand {
         this._body.nsfw = nsfw ?? false;
         return this;
     }
-    
+
     integrationTypes(data: ("user_install" | "guild_install")[]): typeof this {
         //@ts-ignore 난 나를 믿어
         this._body.integration_types = data.map(v => v === "user_install" ? 1 : 0);
@@ -40,7 +40,7 @@ export default class MessageContextMenuCommand {
         return this;
     }
 
-    getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<3> : CMD_CreateGuildApplicationCommandBody<3> {
-        return this._body as typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<3> : CMD_CreateGuildApplicationCommandBody<3>;
+    getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2> {
+        return this._body as typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2>;
     }
 }

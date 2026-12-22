@@ -1,10 +1,15 @@
-import type { GAT_AutocompleteInteraction, GAT_ChatInputCommandInteraction, GAT_CommandInteractionData, GAT_CommandOption, GAT_CommandPermissionsUpdateData, GAT_Interaction, GAT_ResolvedData } from "../api/gateway.js";
+import type {
+    GAT_ApplicationCommandInteraction, GAT_ApplicationCommandInteractionData, GAT_ApplicationCommandInteractionResponse,
+    GAT_AutocompleteInteraction, GAT_AutocompleteInteractionResponse, GAT_CommandPermissionsUpdateData, GAT_Interaction,
+    GAT_LaunchActivityInteractionResponse, GAT_MessageInteractionResponseData, GAT_ResolvedData
+} from "../api/gateway.js";
 import type { CNL_ChannelType } from "../channels/types.js";
-import type { MSG_CreateMessageBody } from "../messages/types.js";
-import type ChatInputCommand from "./chatInput.js";
-import type EntryPointCommand from "./entryPoint.js";
-import type MessageContextMenuCommand from "./messageContextMenu.js";
-import type UserContextMenuCommand from "./userContextMenu.js";
+import type { MSG_InternalAcceptables } from "../messages/types.js";
+import type ChatInputCommand from "./builders/chatInput.js";
+import type EntryPointCommand from "./builders/entryPoint.js";
+import type MessageContextMenuCommand from "./builders/messageContextMenu.js";
+import type UserContextMenuCommand from "./builders/userContextMenu.js";
+import type Interaction from "./callback.js";
 
 export type CMD_ApplicationCommandType = keyof CMD_CommandFieldsByType;
 export type CMD_EntryPointCommandHandlerType = 1 | 2;
@@ -124,27 +129,18 @@ export type CMD_ApplicationCommandPermissionType = CMD_ApplicationCommandPermiss
 export type CMD_EditApplicationCommandPermissionsBody = Pick<CMD_GuildApplicationCommandPermissions, "permissions">;
 
 export type CMD_ApplicationCommandResolvedData = GAT_ResolvedData;
-export type CMD_ApplicationCommandInteractionDataOption = GAT_CommandOption;
-export type CMD_ApplicationCommandInteractionData<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = GAT_CommandInteractionData & { "type": Type; "version"?: string };
+export type CMD_ApplicationCommandInteractionData<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = GAT_ApplicationCommandInteractionData<Type> & { "version"?: string };
 
 type CMD_InteractionFields = Omit<Extract<GAT_Interaction, { "type": 2 | 4 }>, "type" | "data">;
 
 export type CMD_ApplicationCommandInteraction<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = CMD_InteractionFields & { "type": 2; "data": CMD_ApplicationCommandInteractionData<Type> };
 export type CMD_ApplicationCommandAutocompleteInteraction = CMD_InteractionFields & { "type": 4; "data": CMD_ApplicationCommandInteractionData<1> };
-export type CMD_ApplicationCommandAutocompleteResponse = { "type": 8; "data": { "choices": CMD_ApplicationCommandOptionChoice[] } };
-export type CMD_LaunchActivityResponse = { "type": 12; "data"?: never };
+export type CMD_ApplicationCommandAutocompleteResponse = GAT_AutocompleteInteractionResponse;
+export type CMD_LaunchActivityResponse = GAT_LaunchActivityInteractionResponse;
 
-type CMD_HandlerResult = string | Pick<MSG_CreateMessageBody, "tts" | "content" | "embeds" | "allowed_mentions" | "flags" | "components" | "attachments" | "poll"> | void;
-
-export type CMD_HandlerCallback<T extends CMD_CommandCreators> = (interaction:
-    T extends ChatInputCommand ? GAT_ChatInputCommandInteraction :
-    T extends UserContextMenuCommand ? GAT_CommandInteractionData<"users"> :
-    T extends MessageContextMenuCommand ? GAT_CommandInteractionData<"messages"> :
-    GAT_Interaction
-) => CMD_HandlerReturns;
-export type CMD_HandlerReturns = CMD_HandlerResult | Promise<CMD_HandlerResult>;
+export type CMD_HandlerCallback<T extends CMD_CommandCreators> = (context: {
+    interaction: GAT_ApplicationCommandInteraction<NonNullable<ReturnType<T["getJSON"]>["type"]>>;
+    callback: Interaction
+}) => void;
 
 export type CMD_CommandCreators = ChatInputCommand | UserContextMenuCommand | MessageContextMenuCommand | EntryPointCommand;
-
-export type CMD_HandlerOptionsReturns = any;
-export type CMD_HandlerOptions<T extends CMD_CommandCreators> = T extends ChatInputCommand ? (interaction: GAT_AutocompleteInteraction) => CMD_HandlerOptionsReturns;

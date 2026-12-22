@@ -2,10 +2,17 @@ import Axinite from './main/index.js';
 
 export * from './main/index.js';
 
-export { default as ChatInputCommand } from './commands/chatInput.js';
-export { default as UserContextMenuCommand } from './commands/userContextMenu.js';
-export { default as MessageContextMenuCommand } from './commands/messageContextMenu.js';
-export { default as EntryPointCommand } from './commands/entryPoint.js';
+export type {
+    GAT_ApplicationCommandInteractionResponse, GAT_AutocompleteInteractionResponse, GAT_DeferredMessageInteractionResponse,
+    GAT_DeferredUpdateMessageInteractionResponse, GAT_InteractionCallbackResponse, GAT_InteractionResponse, GAT_LaunchActivityInteractionResponse,
+    GAT_MessageInteractionResponse, GAT_MessageInteractionResponseData, GAT_ModalInteractionResponse, GAT_PongInteractionResponse,
+    GAT_UpdateMessageInteractionResponse
+} from './api/gateway.js';
+
+export { default as ChatInputCommand } from './commands/builders/chatInput.js';
+export { default as UserContextMenuCommand } from './commands/builders/userContextMenu.js';
+export { default as MessageContextMenuCommand } from './commands/builders/messageContextMenu.js';
+export { default as EntryPointCommand } from './commands/builders/entryPoint.js';
 export { default as ApplicationCommandOption } from './commands/option.js';
 export { GatewayIntentBits, GatewayAllIntents, GatewayIntentsValue } from './gateway/intent.js';
 export { PermissionBits, AllPermissions, PermissionsValue } from './commands/permissions.js';

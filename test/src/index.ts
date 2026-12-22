@@ -6,24 +6,42 @@ const app = new Axinite(config);
 app.registerCommand(
     new ChatInputCommand()
         .name("ping")
-        .description("asdf")
-        .option("string", option => option.name("string").description("string 값").autocomplete()),
-    (interaction) => JSON.stringify(interaction, null, 4)
+        .description("asdf"),
+    async ({ interaction, callback }) => {
+        await callback.create("message", {
+            "content": "asdf"
+        });
+
+        await callback.edit({
+            "content": "asdf2"
+        });
+
+        await callback.delete();
+    }
 );
 
 app.registerCommand(new UserContextMenuCommand()
-    .name("사용자"), (interaction) => JSON.stringify(interaction, null, 4)
+    .name("사용자"),
+    async ({ interaction, callback }) => {
+
+    }
 );
 
 app.registerCommand(new MessageContextMenuCommand()
-    .name("메시지"), (interaction) => JSON.stringify(interaction, null, 4)
+    .name("메시지"),
+    async ({ interaction, callback }) => {
+
+    }
 );
 
 app.registerCommand(new EntryPointCommand()
     .name("엔트리")
     .handler("app_handler")
     .description("asdf")
-    .integrationTypes(["guild_install", "user_install"]), (interaction) => JSON.stringify(interaction, null, 4)
+    .integrationTypes(["guild_install", "user_install"]),
+    async ({ interaction, callback }) => {
+
+    }
 );
 
 

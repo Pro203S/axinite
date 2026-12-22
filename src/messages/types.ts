@@ -1,5 +1,6 @@
-import type { GAT_Application, GAT_AuthorizingIntegrationOwners, GAT_ResolvedData } from "../api/gateway.js";
+import type { GAT_Application, GAT_ResolvedData } from "../api/gateway.js";
 import type { CNL_ChannelType, CNL_Thread } from "../channels/types.js";
+import type { CMD_AttachmentFileType } from "../commands/types.js";
 import type { GLD_Emoji, GLD_Member, GLD_Sticker } from "../guilds/types.js";
 import type { USR_User } from "../users/types.js";
 
@@ -232,7 +233,7 @@ export type MSG_Interaction = {
 type MSG_InteractionMetadataBase = {
     "id": string;
     "user": USR_User;
-    "authorizing_integration_owners": GAT_AuthorizingIntegrationOwners;
+    "authorizing_integration_owners": Record<"0" | "1", string>;
     "original_response_message_id"?: string;
 };
 
@@ -301,6 +302,20 @@ export type MSG_MenuActionItem = MSG_ComponentBase<26> & {
 
 export type MSG_Component = MSG_LayoutChild | MSG_Container | MSG_Collapsible;
 
+type MSG_ModalInputBase<Type extends number> = MSG_ComponentBase<Type> & { "custom_id": string };
+type MSG_ModalChoice = Pick<MSG_SelectOption, "label" | "value" | "description" | "default">;
+
+type MSG_ModalInput =
+    (MSG_Select & { "disabled"?: never }) |
+    (MSG_ModalInputBase<4> & { "style": 1 | 2; "min_length"?: number; "max_length"?: number; "required"?: boolean; "value"?: string; "placeholder"?: string }) |
+    (MSG_ModalInputBase<19> & { "min_values"?: number; "max_values"?: number; "required"?: boolean; "file_types"?: CMD_AttachmentFileType[] }) |
+    (MSG_ModalInputBase<21> & { "options": MSG_ModalChoice[]; "required"?: boolean }) |
+    (MSG_ModalInputBase<22> & { "options": MSG_ModalChoice[]; "min_values"?: number; "max_values"?: number; "required"?: boolean }) |
+    (MSG_ModalInputBase<23> & { "default"?: boolean }) |
+    (MSG_ModalInputBase<28> & { "required"?: boolean; "default"?: number });
+
+export type MSG_ModalComponent = MSG_TextDisplay | (MSG_ComponentBase<18> & { "label": string; "description"?: string; "component": MSG_ModalInput });
+
 export type MSG_UnfurledMedia = {
     "url": string;
     "proxy_url"?: string;
@@ -340,3 +355,5 @@ export type MSG_ModalSubmitData = {
     "components": MSG_ModalComponentSubmission[];
     "resolved"?: GAT_ResolvedData;
 };
+
+export type MSG_InternalAcceptables = string;

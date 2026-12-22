@@ -4,20 +4,24 @@ import type {
     CNL_ThreadMembersUpdateData, CNL_VoiceChannelEffectSendData, CNL_VoiceChannelStartTimeUpdateData, CNL_VoiceChannelStatusUpdateData,
     CNL_VoiceServerUpdateData, CNL_VoiceState, CNL_WebhooksUpdateData
 } from "../channels/types.js";
-import type { CMD_ApplicationIntegrationType } from "../commands/types.js";
+import type { CMD_ApplicationCommandOptionChoice, CMD_ApplicationCommandOptions, CMD_ApplicationCommandType } from "../commands/types.js";
 import type {
     GLD_AuditLogEntryCreateData, GLD_AutoModerationActionExecutionData, GLD_AutoModerationRule, GLD_EmojisUpdateData, GLD_Guild,
     GLD_GuildCreateData, GLD_GuildDeleteData, GLD_IntegrationData, GLD_IntegrationDeleteData, GLD_IntegrationsUpdateData,
     GLD_Member,
-    GLD_MemberAddData, GLD_MemberUpdateData, GLD_MembersChunkData, GLD_RoleData, GLD_RoleDeleteData, GLD_ScheduledEvent,
+    GLD_MemberAddData, GLD_MemberUpdateData, GLD_MembersChunkData, GLD_Role, GLD_RoleData, GLD_RoleDeleteData, GLD_ScheduledEvent,
     GLD_ScheduledEventUserData, GLD_SoundboardSound, GLD_SoundboardSoundDeleteData, GLD_SoundboardSoundsData, GLD_StickersUpdateData,
     GLD_UnavailableGuild, GLD_UserEventData
 } from "../guilds/types.js";
 import type {
+    MSG_Attachment,
+    MSG_Component,
+    MSG_ComponentInteractionData,
+    MSG_CreateMessageBody,
     MSG_Message,
     MSG_MessageCreateData, MSG_MessageDeleteBulkData, MSG_MessageDeleteData,
-    MSG_MessageUpdateData, MSG_PollVoteData, MSG_ReactionAddData, MSG_ReactionRemoveAllData,
-    MSG_ReactionRemoveData, MSG_ReactionRemoveEmojiData, MSG_TypingStartData
+    MSG_MessageUpdateData, MSG_ModalComponent, MSG_PollVoteData, MSG_ReactionAddData, MSG_ReactionRemoveAllData,
+    MSG_ReactionRemoveData, MSG_ReactionRemoveEmojiData, MSG_SelectOption, MSG_TypingStartData
 } from "../messages/types.js";
 import type { USR_Presence, USR_PresenceUpdatePayload, USR_User } from "../users/types.js";
 
@@ -138,7 +142,7 @@ export type GAT_Subscription = {
 export type GAT_InteractionBase = {
     "id": string,
     "application_id": string;
-    "type": 1 | 2 | 3 | 4;
+    "type": 1 | 2 | 3 | 4 | 5;
     "token": string;
     "version": number;
     "guild"?: GLD_Guild,
@@ -157,15 +161,133 @@ export type GAT_InteractionBase = {
     "attachment_size_limit": number;
 };
 
-type GAT_Interaction = GAT_ChatInputCommandInteraction;
 
-export type GAT_ChatInputCommandInteraction = GAT_InteractionBase & {
+export type GAT_ResolvedData = Partial<{
+    "users": Record<string, USR_User>;
+    "members": Record<string, GLD_Member>;
+    "roles": Record<string, GLD_Role>;
+    "channels": Record<string, CNL_Channel>;
+    "messages": Record<string, MSG_Message>;
+    "attachments": Record<string, MSG_Attachment>;
+}>;
 
+export type GAT_ApplicationCommandInteractionData<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = {
+    "id": string,
+    "name": string,
+    "type": Type,
+    "resolved": GAT_ResolvedData,
+    "options"?: CMD_ApplicationCommandOptions[],
+    "guild_id"?: string;
+    "target_id"?: string;
+};
+
+export type GAT_ApplicationCommandInteraction<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = GAT_InteractionBase & {
+    "type": 2;
+    "data": GAT_ApplicationCommandInteractionData<Type>;
+};
+
+export type GAT_AutocompleteInteraction = GAT_InteractionBase & {
+    "type": 4;
+    "data": Omit<GAT_ApplicationCommandInteractionData, "options"> & { "options"?: Partial<CMD_ApplicationCommandOptions>[] };
 }
 
-export type GAT_AutocompleteInteraction = {
+export type GAT_MessageComponentInteractionData = {
+    "custom_id": string;
+    "component_type": MSG_Component["type"],
+    "values"?: MSG_SelectOption[],
+    "resolved"?: GAT_ResolvedData
+};
 
+export type GAT_MessageComponentInteraction = GAT_InteractionBase & {
+    "type": 3;
+    "data": GAT_MessageComponentInteractionData;
 }
+
+export type GAT_ModalSubmitInteractionData = {
+    "custom_id": string,
+    "components": MSG_ComponentInteractionData[],
+    "resolved": GAT_ResolvedData
+};
+
+export type GAT_ModalSubmitInteraction = GAT_InteractionBase & {
+    "type": 5;
+    "data": GAT_ModalSubmitInteractionData;
+}
+
+export type GAT_Interaction = GAT_ApplicationCommandInteraction | GAT_AutocompleteInteraction | GAT_MessageComponentInteraction | GAT_ModalSubmitInteraction;
+export type GAT_InteractionData = GAT_ApplicationCommandInteractionData | GAT_MessageComponentInteractionData | GAT_ModalSubmitInteractionData;
+
+export const GAT_InteractionResponseTypeMap = {
+    "pong": 1,
+    "message": 4,
+    "defer_message": 5,
+    "update_deferred_message": 6,
+    "update_message": 7,
+    "autocomplete": 8,
+    "modal": 9,
+    "launch_activity": 12,
+} as const;
+
+export type GAT_PongInteractionResponse = { "type": 1; "data"?: never };
+
+export type GAT_MessageInteractionResponseData = Pick<MSG_CreateMessageBody, "tts" | "content" | "embeds" | "allowed_mentions" | "flags" | "components" | "attachments" | "poll">;
+export type GAT_MessageInteractionResponse = { "type": 4; "data": GAT_MessageInteractionResponseData };
+
+/** A deferred message can only set the EPHEMERAL flag (64). */
+export type GAT_DeferredMessageInteractionResponse = { "type": 5; "data"?: { "flags"?: 0 | 64 } };
+export type GAT_DeferredUpdateMessageInteractionResponse = { "type": 6; "data"?: never };
+export type GAT_UpdateMessageInteractionResponse = { "type": 7; "data"?: GAT_MessageInteractionResponseData };
+
+export type GAT_AutocompleteInteractionResponse = {
+    "type": 8;
+    "data": {
+        /** Discord accepts up to 25 choices. */
+        "choices": CMD_ApplicationCommandOptionChoice[];
+    };
+};
+
+export type GAT_ModalInteractionResponseData = {
+    "custom_id": string;
+    "title": string;
+    /** Discord accepts one to five top-level modal components. */
+    "components": MSG_ModalComponent[];
+};
+export type GAT_ModalInteractionResponse = {
+    "type": 9;
+    "data": GAT_ModalInteractionResponseData;
+};
+
+export type GAT_LaunchActivityInteractionResponse = { "type": 12; "data"?: never };
+
+export type GAT_ApplicationCommandInteractionResponse = GAT_MessageInteractionResponse | GAT_DeferredMessageInteractionResponse | GAT_ModalInteractionResponse | GAT_LaunchActivityInteractionResponse;
+
+export type GAT_InteractionResponse =
+    GAT_PongInteractionResponse |
+    GAT_ApplicationCommandInteractionResponse |
+    GAT_DeferredUpdateMessageInteractionResponse |
+    GAT_UpdateMessageInteractionResponse |
+    GAT_AutocompleteInteractionResponse;
+
+export type GAT_InteractionResponseData<T extends GAT_InteractionResponse["type"]> =
+    T extends 4 ? GAT_MessageInteractionResponseData :
+    T extends 5 ? { "flags"?: 0 | 64 } :
+    T extends 7 ? GAT_MessageInteractionResponseData :
+    T extends 8 ? { "choices": CMD_ApplicationCommandOptionChoice[] } :
+    T extends 9 ? GAT_ModalInteractionResponseData : undefined
+
+
+export type GAT_InteractionCallbackResponse = {
+    "interaction": Pick<GAT_InteractionBase, "id" | "type"> & {
+        "activity_instance_id"?: string;
+        "response_message_id"?: string;
+        "response_message_loading"?: boolean;
+        "response_message_ephemeral"?: boolean;
+    };
+    "resource"?:
+        { "type": 4 | 7; "message"?: MSG_Message; "activity_instance"?: never } |
+        { "type": 12; "activity_instance"?: { "id": string }; "message"?: never } |
+        { "type": Exclude<GAT_InteractionResponse["type"], 4 | 7 | 12>; "message"?: never; "activity_instance"?: never };
+};
 
 export type GAT_RateLimitedData = {
     "opcode": 8;
@@ -290,39 +412,39 @@ export type GAT_SendEvents =
         "shard": [number, number],
         "intents": number
     }, 2> |
-    // resume
-    GAT_GatewayPayload<false, {
-        "token": string,
-        "session_id": string,
-        "seq": number
-    }, 6> |
-    // request guild
-    GAT_GatewayPayload<false, {
-        "guild_id": string,
-        "query"?: string,
-        "limit": number,
-        "presences"?: boolean,
-        "user_ids"?: string[],
-        "nonce"?: string
-    }, 8> |
-    // request soundboard
-    GAT_GatewayPayload<false, {
-        "guild_ids": string[]
-    }, 31> |
-    // channel please
-    GAT_GatewayPayload<false, {
-        "guild_ids": string[],
-        "fields": ("status" | "voice_start_time")[]
-    }, 43> |
-    // update voice state
-    GAT_GatewayPayload<false, {
-        "guild_id": string,
-        "channel_id"?: string,
-        "self_mute": boolean,
-        "self_deaf": boolean
-    }, 4> |
-    // update presence
-    GAT_GatewayPayload<false, USR_PresenceUpdatePayload, 3>>;
+        // resume
+        GAT_GatewayPayload<false, {
+            "token": string,
+            "session_id": string,
+            "seq": number
+        }, 6> |
+        // request guild
+        GAT_GatewayPayload<false, {
+            "guild_id": string,
+            "query"?: string,
+            "limit": number,
+            "presences"?: boolean,
+            "user_ids"?: string[],
+            "nonce"?: string
+        }, 8> |
+        // request soundboard
+        GAT_GatewayPayload<false, {
+            "guild_ids": string[]
+        }, 31> |
+        // channel please
+        GAT_GatewayPayload<false, {
+            "guild_ids": string[],
+            "fields": ("status" | "voice_start_time")[]
+        }, 43> |
+        // update voice state
+        GAT_GatewayPayload<false, {
+            "guild_id": string,
+            "channel_id"?: string,
+            "self_mute": boolean,
+            "self_deaf": boolean
+        }, 4> |
+        // update presence
+        GAT_GatewayPayload<false, USR_PresenceUpdatePayload, 3>>;
 
 export type GAT_AuthenticatePayload =
     GAT_GatewayPayload<false, { "token": string; "intents": number; "properties": { "os": string; "browser": string; "device": string }; "shard": [number, number] }, 2> |

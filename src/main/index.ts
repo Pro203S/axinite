@@ -1,7 +1,8 @@
 import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_ReadyData } from "../api/gateway.js";
 import REST from "../api/REST.js";
+import Interaction from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
-import type { CMD_CommandCreators, CMD_HandlerCallback, CMD_HandlerReturns } from "../commands/types.js";
+import type { CMD_CommandCreators, CMD_HandlerCallback } from "../commands/types.js";
 import Gateway from "../gateway/index.js";
 import { GatewayIntentBits, GatewayIntentsValue } from "../gateway/intent.js";
 import data from "../lib/data.js";
@@ -29,20 +30,29 @@ export default class Axinite {
     private _rest!: REST;
 
     constructor(private config: AxiniteConfig) {
-        this._rest = new REST(config.token, config.tokenType, config.apiVersion);
+        this._rest = new REST(config.token, config.appId, config.tokenType, config.apiVersion);
         this._dispatchEventEmitter.addListener("INTERACTION_CREATE", async interaction => {
-            console.log(JSON.stringify(interaction, null, 4));
-            let result: CMD_HandlerReturns;
+            const interactionREST = new Interaction(this._rest, interaction.id, interaction.token);
 
             // APPLICATION_COMMAND
             if (interaction.type === 2) {
                 const command = this._commandHandlers.get(getCommandKey(interaction.data.name, interaction.data.type));
                 if (!command) return;
 
-                result = await command.handler(interaction);
+                return command.handler({ interaction, callback: interactionREST });
             }
 
+            // handle message component
+            if (interaction.type === 3) {
+            }
 
+            // handle autocomplete
+            if (interaction.type === 4) {
+            }
+
+            // handle modal submit
+            if (interaction.type === 5) {
+            }
         });
     }
 

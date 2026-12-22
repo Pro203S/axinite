@@ -1,10 +1,10 @@
-import { PermissionBits, PermissionsValue } from "./permissions.js";
-import type { CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./types.js";
+import { PermissionBits, PermissionsValue } from "./../permissions.js";
+import type { CMD_CreateGlobalApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
-export default class UserContextMenuCommand {
-    private _body: Partial<typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2>> = {};
+export default class EntryPointCommand {
+    private _body: Partial<CMD_CreateGlobalApplicationCommandBody<4>> = {};
 
-    constructor(private guildId?: string) { this._body.type = 2; }
+    constructor() { this._body.type = 4; }
 
     name(name: string): typeof this;
     name(localizations: CMD_Localizations): typeof this;
@@ -18,20 +18,35 @@ export default class UserContextMenuCommand {
         return this;
     }
 
+    description(description: string): typeof this;
+    description(localizations: CMD_Localizations): typeof this;
+    description(data: CMD_Localizations | string) {
+        if (typeof data === "string") {
+            this._body.description = data;
+            return this;
+        }
+
+        this._body.description_localizations = data;
+        return this;
+    }
+
     nsfw(nsfw?: boolean): typeof this {
         this._body.nsfw = nsfw ?? false;
         return this;
     }
 
     integrationTypes(data: ("user_install" | "guild_install")[]): typeof this {
-        //@ts-ignore 난 나를 믿어
         this._body.integration_types = data.map(v => v === "user_install" ? 1 : 0);
         return this;
     }
 
     contexts(data: ("guild" | "bot_dm" | "private_channel")[]): typeof this {
-        //@ts-ignore 난 나를 믿어
         this._body.contexts = data.map(v => v === "guild" ? 0 : v === "bot_dm" ? 1 : 2);
+        return this;
+    }
+
+    handler(data: "app_handler" | "discord_launch_activity"): typeof this {
+        this._body.handler = data === "app_handler" ? 1 : 2;
         return this;
     }
 
@@ -40,7 +55,7 @@ export default class UserContextMenuCommand {
         return this;
     }
 
-    getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2> {
-        return this._body as typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2>;
+    getJSON(): CMD_CreateGlobalApplicationCommandBody<4> {
+        return this._body as CMD_CreateGlobalApplicationCommandBody<4>;
     }
 }
