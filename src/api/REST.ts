@@ -144,7 +144,7 @@ export default class REST {
             if (Math.floor(status / 100) !== 2 && status !== 429) {
                 const json = await response.json() as { "code": number, "message": string };
 
-                throw new Error(`Discord REST Error: ${status} ${method} ${path} | ${json.code ? `${json.code} ${json.message}` : JSON.stringify(json, null, 4)}`);
+                throw new Error(`Discord REST Error: ${status} ${method} ${path} ${JSON.stringify(json, null, 4)}`);
             }
 
             if (status === 429 && canRetry && retries < maxRateLimitRetries) {
@@ -152,7 +152,7 @@ export default class REST {
 
                 if (delay !== undefined && delay <= 2_147_483_647) {
                     void response.body?.cancel().catch(() => {});
-                    await sleep(Math.ceil(delay) + 727, undefined, { signal: signal ?? undefined });
+                    await sleep(Math.ceil(delay) + 1000, undefined, { signal: signal ?? undefined });
                     continue;
                 }
             }

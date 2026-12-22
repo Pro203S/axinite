@@ -4,7 +4,7 @@ import type { CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplication
 export default class MessageContextMenuCommand {
     private _body: Partial<typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<3> : CMD_CreateGuildApplicationCommandBody<3>> = {};
 
-    constructor(private guildId?: string) { }
+    constructor(private guildId?: string) { this._body.type = 3; }
 
     name(name: string): typeof this;
     name(localizations: CMD_Localizations): typeof this;

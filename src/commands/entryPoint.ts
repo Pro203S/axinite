@@ -4,7 +4,7 @@ import type { CMD_CreateGlobalApplicationCommandBody, CMD_Localizations } from "
 export default class EntryPointCommand {
     private _body: Partial<CMD_CreateGlobalApplicationCommandBody<4>> = {};
 
-    constructor() { }
+    constructor() { this._body.type = 4; }
 
     name(name: string): typeof this;
     name(localizations: CMD_Localizations): typeof this;

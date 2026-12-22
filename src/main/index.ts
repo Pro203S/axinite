@@ -1,11 +1,11 @@
-import type { GAT_CommandInteraction, GAT_ControlEvents, GAT_DispatchEvents, GAT_Interaction, GAT_ReadyData } from "../api/gateway.js";
+import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_ReadyData } from "../api/gateway.js";
 import REST from "../api/REST.js";
-import MapCommands from "../commands/mapper.js";
-import type { CMD_CommandCreators, CMD_HandlerReturns } from "../commands/types.js";
+import MapCommands, { getCommandKey } from "../commands/mapper.js";
+import type { CMD_CommandCreators, CMD_HandlerCallback, CMD_HandlerReturns } from "../commands/types.js";
 import Gateway from "../gateway/index.js";
 import { GatewayIntentBits, GatewayIntentsValue } from "../gateway/intent.js";
 import data from "../lib/data.js";
-import EventEmitter, { type EventHandlers } from "../lib/eventEmitter.js";
+import EventEmitter from "../lib/eventEmitter.js";
 import type { USR_PresenceUpdateData } from "../users/types.js";
 
 export type { GAT_ReadyData, USR_PresenceUpdateData };
@@ -23,7 +23,7 @@ export default class Axinite {
     private readonly _identifyBuckets = new Map<number, Promise<number>>();
     private _gateway?: Gateway;
     private _login?: { started: Promise<void>; ready: Promise<GAT_ReadyData> };
-    private readonly _commandHandlers = new Map<string, { info: CMD_CommandCreators; handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns }>();
+    private readonly _commandHandlers = new Map<string, { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> }>();
     private _dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>();
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
     private _rest!: REST;
@@ -31,23 +31,25 @@ export default class Axinite {
     constructor(private config: AxiniteConfig) {
         this._rest = new REST(config.token, config.tokenType, config.apiVersion);
         this._dispatchEventEmitter.addListener("INTERACTION_CREATE", async interaction => {
-            if (interaction.type !== 2 || interaction.data.type !== 1) return;
+            console.log(JSON.stringify(interaction, null, 4));
+            let result: CMD_HandlerReturns;
 
-            const command = this._commandHandlers.get(interaction.data.name);
-            if (!command) return;
+            // APPLICATION_COMMAND
+            if (interaction.type === 2) {
+                const command = this._commandHandlers.get(getCommandKey(interaction.data.name, interaction.data.type));
+                if (!command) return;
 
-            const { data, type: _type, ...context } = interaction;
-            const result = await command.handler({ ...data, ...context });
-            if (result === undefined) return;
+                result = await command.handler(interaction);
+            }
 
-            
+
         });
     }
 
-    registerCommand(info: CMD_CommandCreators, handler: (interaction: GAT_CommandInteraction) => CMD_HandlerReturns): Axinite {
+    registerCommand<T extends CMD_CommandCreators>(info: T, handler: CMD_HandlerCallback<T>): Axinite {
         const cmd = info.getJSON();
 
-        this._commandHandlers.set(cmd.name, { info, handler });
+        this._commandHandlers.set(getCommandKey(cmd.name, cmd.type), { info, handler });
         return this;
     }
 
@@ -57,28 +59,24 @@ export default class Axinite {
         return this;
     }
 
-    registerEvents(handlers: EventHandlers<GAT_DispatchEvents>): this {
-        this._dispatchEventEmitter.addListeners(handlers);
-        return this;
-    }
-
     registerGatewayEvent<K extends keyof GAT_ControlEvents>(eventName: K, handler: (...args: GAT_ControlEvents[K]) => void): Axinite {
         this._eventEmitter.addListener(eventName, handler);
 
         return this;
     }
 
-    registerGatewayEvents(handlers: EventHandlers<GAT_ControlEvents>): this {
-        this._eventEmitter.addListeners(handlers);
-        return this;
-    }
-
     setPresence(data: USR_PresenceUpdateData): void {
         if (!this._gateway) throw new Error("Gateway is not connected.");
 
+        const { status, since = status === "idle" ? Date.now() : null, afk, activities } = data;
         this._gateway.send({
             "op": 3,
-            "d": data
+            "d": {
+                since,
+                activities: activities.map(({ name, type, url, state }) => ({ name, type, url, state })),
+                status,
+                afk
+            }
         });
     }
 

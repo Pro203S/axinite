@@ -1,4 +1,4 @@
-import type { GAT_CommandInteractionData, GAT_CommandOption, GAT_CommandPermissionsUpdateData, GAT_Interaction, GAT_ResolvedData } from "../api/gateway.js";
+import type { GAT_AutocompleteInteraction, GAT_ChatInputCommandInteraction, GAT_CommandInteractionData, GAT_CommandOption, GAT_CommandPermissionsUpdateData, GAT_Interaction, GAT_ResolvedData } from "../api/gateway.js";
 import type { CNL_ChannelType } from "../channels/types.js";
 import type { MSG_CreateMessageBody } from "../messages/types.js";
 import type ChatInputCommand from "./chatInput.js";
@@ -136,6 +136,15 @@ export type CMD_LaunchActivityResponse = { "type": 12; "data"?: never };
 
 type CMD_HandlerResult = string | Pick<MSG_CreateMessageBody, "tts" | "content" | "embeds" | "allowed_mentions" | "flags" | "components" | "attachments" | "poll"> | void;
 
+export type CMD_HandlerCallback<T extends CMD_CommandCreators> = (interaction:
+    T extends ChatInputCommand ? GAT_ChatInputCommandInteraction :
+    T extends UserContextMenuCommand ? GAT_CommandInteractionData<"users"> :
+    T extends MessageContextMenuCommand ? GAT_CommandInteractionData<"messages"> :
+    GAT_Interaction
+) => CMD_HandlerReturns;
 export type CMD_HandlerReturns = CMD_HandlerResult | Promise<CMD_HandlerResult>;
 
 export type CMD_CommandCreators = ChatInputCommand | UserContextMenuCommand | MessageContextMenuCommand | EntryPointCommand;
+
+export type CMD_HandlerOptionsReturns = any;
+export type CMD_HandlerOptions<T extends CMD_CommandCreators> = T extends ChatInputCommand ? (interaction: GAT_AutocompleteInteraction) => CMD_HandlerOptionsReturns;

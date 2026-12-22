@@ -47,10 +47,15 @@ export type USR_Presence = {
 };
 
 export type USR_PresenceUpdateData = {
-    "since"?: number, // unix time ms
-    "activities": USR_Activity[],
+    "since"?: number | null,
+    "activities": (Omit<USR_Activity, "created_at"> & { "created_at"?: number })[],
     "status": USR_PresenceStatus,
     "afk": boolean
+};
+
+export type USR_PresenceUpdatePayload = Omit<USR_PresenceUpdateData, "since" | "activities"> & {
+    "since": number | null;
+    "activities": Pick<USR_Activity, "name" | "type" | "url" | "state">[];
 };
 
 export type USR_Activity = {
