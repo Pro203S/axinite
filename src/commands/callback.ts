@@ -56,10 +56,6 @@ export default class Callback {
         return;
     }
 
-    async autocomplete(choices: CMD_ApplicationCommandOptionChoice[]) {
-        await this.create("autocomplete", { choices });
-    }
-
     async original() {
         return await this.rest.get(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`);
     }
@@ -74,5 +70,36 @@ export default class Callback {
     async delete() {
         await this.rest.delete(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`);
         return;
+    }
+}
+
+export class AutocompleteCallback {
+    constructor(
+        private rest: REST,
+        private id: string,
+        private token: string
+    ) { }
+
+    private async create<T extends keyof typeof GAT_InteractionResponseTypeMap>(
+        type: T,
+        ...[data]: GAT_InteractionResponseData<
+            typeof GAT_InteractionResponseTypeMap[T]
+        > extends null | undefined
+            ? [data?: null | undefined]
+            : [data: GAT_InteractionResponseData<typeof GAT_InteractionResponseTypeMap[T]>]
+    ) {
+        await this.rest.post<GAT_InteractionCallbackResponse>(
+            `/interactions/${this.id}/${this.token}/callback`,
+            {
+                body: {
+                    type: GAT_InteractionResponseTypeMap[type],
+                    data
+                }
+            }
+        );
+    }
+
+    async send(choices: CMD_ApplicationCommandOptionChoice[]) {
+        return await this.create("autocomplete", { choices });
     }
 }

@@ -2,7 +2,7 @@ import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchE
 import REST from "../api/REST.js";
 import Interaction from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
-import type { CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback } from "../commands/types.js";
+import type { CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback } from "../commands/types.js";
 import Gateway from "../gateway/index.js";
 import { GatewayIntentBits } from "../gateway/intent.js";
 import BitWise from "../lib/bitwise.js";
@@ -31,6 +31,7 @@ export default class Axinite {
     private _login?: { started: Promise<void>; ready: Promise<GAT_ReadyData> };
     private readonly _commandHandlers = new Map<string | undefined, Map<string, RegisteredCommand>>();
     private readonly _componentHandlers = new Map<string, CMD_ComponentHandler<any>>();
+    private readonly _autocompleteHandlers = new Map<string, CMD_AutocompleteHandler>();
     private _dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>();
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
 
@@ -79,6 +80,12 @@ export default class Axinite {
         const commandHandlers = this._commandHandlers.get(guildId) ?? new Map<string, RegisteredCommand>();
         commandHandlers.set(getCommandKey(cmd.name, cmd.type), { info, handler });
         this._commandHandlers.set(guildId, commandHandlers);
+
+        return this;
+    }
+
+    registerAutocomplete(cmdName: string, handler: CMD_AutocompleteHandler): Axinite {
+        this._autocompleteHandlers.set(cmdName, handler);
 
         return this;
     }
