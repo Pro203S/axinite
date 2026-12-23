@@ -22,6 +22,8 @@ export { default as UserContextMenuCommand } from './commands/builders/userConte
 export { default as MessageContextMenuCommand } from './commands/builders/messageContextMenu.js';
 export { default as EntryPointCommand } from './commands/builders/entryPoint.js';
 export { default as ApplicationCommandOption } from './commands/option.js';
+export { default as Component } from './messages/builders/component.js';
+export { default as ModalComponent } from './messages/builders/modalComponent.js';
 export { default as Embed } from './messages/builders/embed.js';
 export { GatewayIntentBits, GatewayAllIntents } from './gateway/intent.js';
 export { PermissionBits, AllPermissions } from './commands/permissions.js';

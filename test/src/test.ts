@@ -1,4 +1,4 @@
-import Axinite, { ButtonStyle, ChatInputCommand, EntryPointCommand, MessageComponentType, MessageContextMenuCommand, UserContextMenuCommand, Embed } from "../../dist";
+import Axinite, { ButtonStyle, ChatInputCommand, EntryPointCommand, MessageComponentType, MessageContextMenuCommand, UserContextMenuCommand, Embed, ModalComponent } from "../../dist";
 import { config } from "./env";
 
 const app = new Axinite(config);
@@ -11,7 +11,7 @@ app.registerCommand(
         .option("number", (option) => option.name("value2").description("string").autocomplete())
         .option("channel", (option) => option.name("value3").description("string")),
     async ({ interaction, callback }) => {
-        callback.embeds(
+        await callback.embeds(
             new Embed()
                 .title("제목")
                 .color("#f128ad"),
@@ -27,8 +27,28 @@ app.registerCommand(
                 }]
             }
         );
+
+        await callback.edit({
+            "content": "asdfasdf"
+        });
     }
 );
+
+app.registerCommand(
+    new ChatInputCommand()
+        .name("modal")
+        .description("show modal"),
+    async ({ interaction, callback }) => {
+        await callback.modal({
+            "custom_id": "custom_id",
+            "title": "모달",
+            "components": [
+                new ModalComponent("text_display").content("아래에 내용을 입력해 주세요."),
+                new ModalComponent("label").label("내용").component(new ModalComponent("text_input").customId("content").style("short"))
+            ]
+        });
+    }
+)
 
 app.registerAutocomplete("ping", ({ interaction, callback }) => {
     console.log(interaction.data.options);
@@ -58,8 +78,8 @@ app.registerCommand(new EntryPointCommand()
     }
 );
 
-app.registerComponent("button", "custom_id", async ({ interaction, callback }) => {
-    await callback.message("```json\n" + JSON.stringify(interaction.data, null, 2) + "\n```");
+app.registerModal("custom_id", async ({ interaction, callback }) => {
+    callback.message("```json\n" + JSON.stringify(interaction.data, null, 2) + "\n```");
 });
 
 await app.login(({ user }) => console.log(`${user.username}#${user.discriminator}로 로그인!`));

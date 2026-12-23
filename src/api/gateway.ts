@@ -4,7 +4,7 @@ import type {
     CNL_ThreadMembersUpdateData, CNL_VoiceChannelEffectSendData, CNL_VoiceChannelStartTimeUpdateData, CNL_VoiceChannelStatusUpdateData,
     CNL_VoiceServerUpdateData, CNL_VoiceState, CNL_WebhooksUpdateData
 } from "../channels/types.js";
-import type { CMD_ApplicationCommandOptionChoice, CMD_ApplicationCommandOptionMap, CMD_ApplicationCommandOptionName, CMD_ApplicationCommandOptions, CMD_ApplicationCommandType } from "../commands/types.js";
+import type { CMD_ApplicationCommandOptionChoice, CMD_ApplicationCommandOptionMap, CMD_ApplicationCommandOptionName, CMD_ApplicationCommandType } from "../commands/types.js";
 import type {
     GLD_AuditLogEntryCreateData, GLD_AutoModerationActionExecutionData, GLD_AutoModerationRule, GLD_EmojisUpdateData, GLD_Guild,
     GLD_GuildCreateData, GLD_GuildDeleteData, GLD_IntegrationData, GLD_IntegrationDeleteData, GLD_IntegrationsUpdateData,
@@ -16,11 +16,10 @@ import type {
 import type {
     MSG_Attachment,
     MSG_Component,
-    MSG_ComponentInteractionData,
     MSG_CreateMessageBody,
     MSG_Message,
     MSG_MessageCreateData, MSG_MessageDeleteBulkData, MSG_MessageDeleteData,
-    MSG_MessageUpdateData, MSG_ModalComponent, MSG_PollVoteData, MSG_ReactionAddData, MSG_ReactionRemoveAllData,
+    MSG_MessageUpdateData, MSG_ModalComponent, MSG_ModalSubmitData, MSG_PollVoteData, MSG_ReactionAddData, MSG_ReactionRemoveAllData,
     MSG_ReactionRemoveData, MSG_ReactionRemoveEmojiData, MSG_TypingStartData
 } from "../messages/types.js";
 import type { USR_Presence, USR_PresenceUpdatePayload, USR_User } from "../users/types.js";
@@ -171,12 +170,43 @@ export type GAT_ResolvedData = Partial<{
     "attachments": Record<string, MSG_Attachment>;
 }>;
 
+type GAT_ApplicationCommandOptionValues = {
+    string: string;
+    integer: number;
+    boolean: boolean;
+    user: string;
+    channel: string;
+    role: string;
+    mentionable: string;
+    number: number;
+    attachment: string;
+};
+
+type GAT_ApplicationCommandOptionValue<Option extends keyof GAT_ApplicationCommandOptionValues, Autocomplete extends boolean> =
+    Autocomplete extends true ? (
+        Option extends "integer" | "number"
+            ? { "value": string; "focused": true } | { "value": number; "focused"?: false }
+            : { "value": GAT_ApplicationCommandOptionValues[Option] }
+    ) : { "value": GAT_ApplicationCommandOptionValues[Option] };
+
+export type GAT_ApplicationCommandInteractionDataOption<Name extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName, Autocomplete extends boolean = false> = {
+    [Option in Name]: {
+        "name": string;
+        "type": (typeof CMD_ApplicationCommandOptionMap)[Option];
+        "focused"?: boolean;
+    } & (
+        Option extends "sub_command_group" ? { "options": GAT_ApplicationCommandInteractionDataOption<"sub_command", Autocomplete>[]; "value"?: never } :
+        Option extends "sub_command" ? { "options"?: GAT_ApplicationCommandInteractionDataOption<keyof GAT_ApplicationCommandOptionValues, Autocomplete>[]; "value"?: never } :
+        Option extends keyof GAT_ApplicationCommandOptionValues ? { "options"?: never } & GAT_ApplicationCommandOptionValue<Option, Autocomplete> : never
+    );
+}[Name];
+
 export type GAT_ApplicationCommandInteractionData<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = {
-    "id": string,
-    "name": string,
-    "type": Type,
-    "resolved": GAT_ResolvedData,
-    "options"?: CMD_ApplicationCommandOptions[],
+    "id": string;
+    "name": string;
+    "type": Type;
+    "resolved"?: GAT_ResolvedData;
+    "options"?: GAT_ApplicationCommandInteractionDataOption[];
     "guild_id"?: string;
     "target_id"?: string;
 };
@@ -186,19 +216,10 @@ export type GAT_ApplicationCommandInteraction<Type extends CMD_ApplicationComman
     "data": GAT_ApplicationCommandInteractionData<Type>;
 };
 
-export type GAT_AutocompleteInteractionDataOption<T, R extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName> = {
-    "name": string,
-    "type": (typeof CMD_ApplicationCommandOptionMap)[R],
-    "value": T,
-    "focused": boolean
-};
+export type GAT_AutocompleteInteractionDataOption<T = unknown, R extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName> = GAT_ApplicationCommandInteractionDataOption<R, true> & { "value"?: T };
 
-export type GAT_AutocompleteInteractionData<R extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName> = {
-    "id": string,
-    "name": string,
-    "type": 1,
-    "guild_id"?: string,
-    "options": GAT_AutocompleteInteractionDataOption<R extends "string" ? string : number, R>[]
+export type GAT_AutocompleteInteractionData<R extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName> = Omit<GAT_ApplicationCommandInteractionData<1>, "options"> & {
+    "options": GAT_AutocompleteInteractionDataOption<unknown, R>[];
 };
 
 export type GAT_AutocompleteInteraction = GAT_InteractionBase & {
@@ -251,11 +272,7 @@ export type GAT_MessageComponentInteraction<T extends keyof GAT_MessageInteracta
     "data": GAT_MessageComponentInteractionData<T>;
 }
 
-export type GAT_ModalSubmitInteractionData = {
-    "custom_id": string,
-    "components": MSG_ComponentInteractionData[],
-    "resolved": GAT_ResolvedData
-};
+export type GAT_ModalSubmitInteractionData = MSG_ModalSubmitData;
 
 export type GAT_ModalSubmitInteraction = GAT_InteractionBase & {
     "type": 5;
@@ -263,7 +280,7 @@ export type GAT_ModalSubmitInteraction = GAT_InteractionBase & {
 }
 
 export type GAT_Interaction = GAT_ApplicationCommandInteraction | GAT_AutocompleteInteraction | GAT_MessageComponentInteraction | GAT_ModalSubmitInteraction;
-export type GAT_InteractionData = GAT_ApplicationCommandInteractionData | GAT_MessageComponentInteractionData | GAT_ModalSubmitInteractionData;
+export type GAT_InteractionData = GAT_ApplicationCommandInteractionData | GAT_AutocompleteInteractionData | GAT_MessageComponentInteractionData | GAT_ModalSubmitInteractionData;
 
 export const GAT_InteractionResponseTypeMap = {
     "pong": 1,

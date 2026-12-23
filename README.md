@@ -4,7 +4,7 @@ Discord 봇 프레임워크
 
 |English|Korean|
 |-|-|
-|[Registering a Command](./docs/ko/registerCommand.md)|[명령어 등록하기](./docs/ko/registerCommand.md)|
+|[Registering a Command](./docs/en/registerCommand.md)|[명령어 등록하기](./docs/ko/registerCommand.md)|
 
 ```typescript
 import Axinite, { ChatInputCommand, type AxiniteConfig } from "axinite";

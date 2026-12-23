@@ -301,7 +301,7 @@ export type MSG_Select = MSG_SelectBase & (
 
 export type MSG_Section = MSG_ComponentBase<9> & { "components": MSG_TextDisplay[]; "accessory": MSG_Button<keyof MSG_ButtonStyleType> | MSG_Thumbnail | MSG_OverflowMenu };
 export type MSG_TextDisplay = MSG_ComponentBase<10> & { "content": string };
-export type MSG_Thumbnail = MSG_ComponentBase<11> & { "media": MSG_UnfurledMedia; "description"?: string | null; "spoiler"?: boolean; "size"?: 1 | 3 | 4 };
+export type MSG_Thumbnail = MSG_ComponentBase<11> & { "media": MSG_UnfurledMedia; "description"?: string | null; "spoiler"?: boolean; "size"?: 0 | 1 | 2 | 3 | 4 };
 export type MSG_MediaGallery = MSG_ComponentBase<12> & { "items": { "media": MSG_UnfurledMedia; "description"?: string | null; "spoiler"?: boolean }[] };
 export type MSG_File = MSG_ComponentBase<13> & { "file": MSG_UnfurledMedia; "spoiler"?: boolean; "name"?: string; "size"?: number };
 export type MSG_Separator = MSG_ComponentBase<14> & { "divider"?: boolean; "spacing"?: 1 | 2 };

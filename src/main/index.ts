@@ -2,7 +2,7 @@ import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchE
 import REST from "../api/REST.js";
 import Interaction, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
-import type { CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback } from "../commands/types.js";
+import type { CMD_ApplicationCommand, CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback, CMD_ModalHandler } from "../commands/types.js";
 import Gateway from "../gateway/index.js";
 import { GatewayIntentBits } from "../gateway/intent.js";
 import BitWise from "../lib/bitwise.js";
@@ -30,6 +30,7 @@ export default class Axinite {
     private _login?: { gateway: Gateway; started: Promise<void>; ready: Promise<GAT_ReadyData> };
     private _loginController = new AbortController();
     private readonly _commandHandlers = new Map<string | undefined, Map<string, RegisteredCommand>>();
+    private readonly _modalHandlers = new Map<string, CMD_ModalHandler>();
     private readonly _componentHandlers = new Map<string, CMD_ComponentHandler<any>>();
     private readonly _autocompleteHandlers = new Map<string | undefined, Map<string, CMD_AutocompleteHandler>>();
     private _dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>({
@@ -73,6 +74,10 @@ export default class Axinite {
 
             // handle modal submit
             if (interaction.type === 5) {
+                const handler = this._modalHandlers.get(interaction.data.custom_id);
+                if (!handler) return;
+
+                return handler({ interaction, callback: interactionREST });
             }
         });
     }
@@ -105,6 +110,12 @@ export default class Axinite {
 
     registerComponent<T extends keyof GAT_MessageInteractableComponents = keyof GAT_MessageInteractableComponents>(type: T, customId: string, handler: CMD_ComponentHandler<T>) {
         this._componentHandlers.set(`${GAT_MessageComponentTypeMap[type]}_${customId}`, handler);
+
+        return this;
+    }
+
+    registerModal(customId: string, handler: CMD_ModalHandler): Axinite {
+        this._modalHandlers.set(customId, handler);
 
         return this;
     }
@@ -216,6 +227,19 @@ export default class Axinite {
 
             const scopePath = guildId === undefined ? "" : `/guilds/${guildId}`;
             const path = `/applications/${appId}${scopePath}/commands`;
+            if (guildId === undefined) {
+                const existing = await this._rest.get<Pick<CMD_ApplicationCommand, "id" | "name" | "type">[]>(path, { doNotCache: true });
+                if (!Array.isArray(existing)) throw new Error(`Discord did not return a command list for ${path}.`);
+
+                const entryPoint = existing.find(command => command.type === 4 && !commands.some(next => next.type === 4 && next.name === command.name));
+                if (entryPoint) {
+                    // Force another sync if the deletion succeeds but the overwrite fails.
+                    await data.set(cacheKey, "");
+                    const deleted = await this._rest.delete<unknown>(`${path}/${entryPoint.id}`);
+                    if (deleted !== undefined) throw new Error(`Discord did not confirm deletion of Entry Point command ${entryPoint.id}.`);
+                }
+            }
+
             const response = await this._rest.put<unknown>(path, { body: commands });
             if (!Array.isArray(response)) throw new Error(`Discord did not return a command list for ${path}.`);
 

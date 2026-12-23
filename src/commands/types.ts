@@ -2,7 +2,7 @@ import type {
     GAT_ApplicationCommandInteraction, GAT_ApplicationCommandInteractionData,
     GAT_AutocompleteInteraction,
     GAT_AutocompleteInteractionResponse, GAT_CommandPermissionsUpdateData, GAT_Interaction,
-    GAT_LaunchActivityInteractionResponse, GAT_MessageComponentInteraction, GAT_MessageInteractableComponents, GAT_ResolvedData
+    GAT_LaunchActivityInteractionResponse, GAT_MessageComponentInteraction, GAT_MessageInteractableComponents, GAT_ModalSubmitInteraction, GAT_ResolvedData
 } from "../api/gateway.js";
 import type { CNL_ChannelType } from "../channels/types.js";
 import type ChatInputCommand from "./builders/chatInput.js";
@@ -150,7 +150,7 @@ export type CMD_ApplicationCommandInteractionData<Type extends CMD_ApplicationCo
 type CMD_InteractionFields = Omit<Extract<GAT_Interaction, { "type": 2 | 4 }>, "type" | "data">;
 
 export type CMD_ApplicationCommandInteraction<Type extends CMD_ApplicationCommandType = CMD_ApplicationCommandType> = CMD_InteractionFields & { "type": 2; "data": CMD_ApplicationCommandInteractionData<Type> };
-export type CMD_ApplicationCommandAutocompleteInteraction = CMD_InteractionFields & { "type": 4; "data": CMD_ApplicationCommandInteractionData<1> };
+export type CMD_ApplicationCommandAutocompleteInteraction = CMD_InteractionFields & { "type": 4; "data": GAT_AutocompleteInteraction["data"] & { "version"?: string } };
 export type CMD_ApplicationCommandAutocompleteResponse = GAT_AutocompleteInteractionResponse;
 export type CMD_LaunchActivityResponse = GAT_LaunchActivityInteractionResponse;
 
@@ -166,6 +166,11 @@ export type CMD_AutocompleteHandler = (context: {
 export type CMD_ComponentHandler<T extends keyof GAT_MessageInteractableComponents> = (context: {
     interaction: GAT_MessageComponentInteraction<T>,
     callback: Callback
+}) => void;
+
+export type CMD_ModalHandler = (context: {
+    interaction: GAT_ModalSubmitInteraction;
+    callback: Callback;
 }) => void;
 
 export type CMD_CommandCreators = ChatInputCommand | UserContextMenuCommand | MessageContextMenuCommand | EntryPointCommand;

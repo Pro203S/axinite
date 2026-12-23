@@ -1,5 +1,6 @@
-import { GAT_InteractionResponseTypeMap, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData } from "../api/gateway";
+import { GAT_InteractionResponseTypeMap, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_ModalInteractionResponseData } from "../api/gateway";
 import type REST from "../api/REST";
+import { resolveComponent, type ComponentInput } from "../messages/builders/componentFields.js";
 import type Embed from "../messages/builders/embed";
 import type { MSG_CreateMessageBody } from "../messages/types";
 import type { CMD_ApplicationCommandOptionChoice } from "./types";
@@ -11,14 +12,7 @@ export default class Callback {
         private token: string
     ) { }
 
-    private async create<T extends keyof typeof GAT_InteractionResponseTypeMap>(
-        type: T,
-        ...[data]: GAT_InteractionResponseData<
-            typeof GAT_InteractionResponseTypeMap[T]
-        > extends null | undefined
-            ? [data?: null | undefined]
-            : [data: GAT_InteractionResponseData<typeof GAT_InteractionResponseTypeMap[T]>]
-    ) {
+    private async create<T extends keyof typeof GAT_InteractionResponseTypeMap>(type: T, data: GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[T]>) {
         await this.rest.post<GAT_InteractionCallbackResponse>(
             `/interactions/${this.id}/${this.token}/callback`,
             {
@@ -28,6 +22,11 @@ export default class Callback {
                 }
             }
         );
+    }
+
+    async raw<K extends keyof typeof GAT_InteractionResponseTypeMap>(type: K, data: GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[K]>) {
+        await this.create(type, data);
+        return;
     }
 
     async message(content: string, options?: Omit<GAT_InteractionResponseData<4>, "content">) {
@@ -49,6 +48,14 @@ export default class Callback {
     async defer(ephemeral?: boolean) {
         await this.create("defer_message", {
             "flags": ephemeral ? 64 : 0
+        });
+        return;
+    }
+
+    async modal(data: Omit<GAT_ModalInteractionResponseData, "components"> & { "components": readonly ComponentInput<GAT_ModalInteractionResponseData["components"][number]>[] }) {
+        await this.create("modal", {
+            ...data,
+            "components": data.components.map(resolveComponent)
         });
         return;
     }
