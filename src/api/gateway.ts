@@ -4,7 +4,7 @@ import type {
     CNL_ThreadMembersUpdateData, CNL_VoiceChannelEffectSendData, CNL_VoiceChannelStartTimeUpdateData, CNL_VoiceChannelStatusUpdateData,
     CNL_VoiceServerUpdateData, CNL_VoiceState, CNL_WebhooksUpdateData
 } from "../channels/types.js";
-import type { CMD_ApplicationCommandOptionChoice, CMD_ApplicationCommandOptions, CMD_ApplicationCommandType } from "../commands/types.js";
+import type { CMD_ApplicationCommandOptionChoice, CMD_ApplicationCommandOptionMap, CMD_ApplicationCommandOptionName, CMD_ApplicationCommandOptions, CMD_ApplicationCommandType } from "../commands/types.js";
 import type {
     GLD_AuditLogEntryCreateData, GLD_AutoModerationActionExecutionData, GLD_AutoModerationRule, GLD_EmojisUpdateData, GLD_Guild,
     GLD_GuildCreateData, GLD_GuildDeleteData, GLD_IntegrationData, GLD_IntegrationDeleteData, GLD_IntegrationsUpdateData,
@@ -186,9 +186,23 @@ export type GAT_ApplicationCommandInteraction<Type extends CMD_ApplicationComman
     "data": GAT_ApplicationCommandInteractionData<Type>;
 };
 
+export type GAT_AutocompleteInteractionDataOption<T, R extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName> = {
+    "name": string,
+    "type": (typeof CMD_ApplicationCommandOptionMap)[R],
+    "value": T,
+    "focused": boolean
+};
+
+export type GAT_AutocompleteInteractionData<R extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName> = {
+    "id": string,
+    "name": string,
+    "type": 1,
+    "options": GAT_AutocompleteInteractionDataOption<R extends "string" ? string : number, R>[]
+};
+
 export type GAT_AutocompleteInteraction = GAT_InteractionBase & {
     "type": 4;
-    "data": Omit<GAT_ApplicationCommandInteractionData, "options"> & { "options"?: Partial<CMD_ApplicationCommandOptions>[] };
+    "data": GAT_AutocompleteInteractionData;
 }
 
 export type GAT_MessageComponentInteractionData<T extends keyof GAT_MessageInteractableComponents = keyof GAT_MessageInteractableComponents> = {

@@ -1,6 +1,6 @@
 import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageComponentInteraction, type GAT_MessageInteractableComponents, type GAT_MessageInteractionResponse, type GAT_ReadyData } from "../api/gateway.js";
 import REST from "../api/REST.js";
-import Interaction from "../commands/callback.js";
+import Interaction, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
 import type { CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback } from "../commands/types.js";
 import Gateway from "../gateway/index.js";
@@ -62,6 +62,10 @@ export default class Axinite {
 
             // handle autocomplete
             if (interaction.type === 4) {
+                const handler = this._autocompleteHandlers.get(interaction.data.name);
+                if (!handler) return;
+
+                return handler({ interaction, callback: new AutocompleteCallback(this._rest, interaction.id, interaction.token) });
             }
 
             // handle modal submit
@@ -126,7 +130,7 @@ export default class Axinite {
     async login(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {
         // Command syncs share the same cache file.
         const sync = commandSync.then(() => this.syncCommands());
-        commandSync = sync.catch(() => {});
+        commandSync = sync.catch(() => { });
         await sync;
 
         // 실제 로그인

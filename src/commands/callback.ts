@@ -73,7 +73,7 @@ export default class Callback {
     }
 }
 
-export class AutocompleteCallback {
+export class AutocompleteCallback<T extends string | number = string | number> {
     constructor(
         private rest: REST,
         private id: string,
@@ -99,7 +99,7 @@ export class AutocompleteCallback {
         );
     }
 
-    async send(choices: CMD_ApplicationCommandOptionChoice[]) {
+    async send(choices: CMD_ApplicationCommandOptionChoice<T>[]) {
         return await this.create("autocomplete", { choices });
     }
 }

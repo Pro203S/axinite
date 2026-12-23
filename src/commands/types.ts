@@ -59,6 +59,22 @@ export type CMD_ApplicationCommandOption = CMD_ApplicationCommandParameter | CMD
 export type CMD_ApplicationCommandOptionType = CMD_ApplicationCommandOption["type"];
 export type CMD_ApplicationCommandOptions = CMD_ApplicationCommandParameter[] | (CMD_ApplicationCommandSubcommand | CMD_ApplicationCommandSubcommandGroup)[];
 
+export const CMD_ApplicationCommandOptionMap = {
+    sub_command: 1,
+    sub_command_group: 2,
+    string: 3,
+    integer: 4,
+    boolean: 5,
+    user: 6,
+    channel: 7,
+    role: 8,
+    mentionable: 9,
+    number: 10,
+    attachment: 11
+} as const satisfies Record<string, CMD_ApplicationCommandOptionType>;
+
+export type CMD_ApplicationCommandOptionName = keyof typeof CMD_ApplicationCommandOptionMap;
+
 type CMD_CommandFields = CMD_NameFields & {
     "description_localizations"?: CMD_Localizations | null;
     "default_member_permissions"?: string | null;

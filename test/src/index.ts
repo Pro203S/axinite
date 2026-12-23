@@ -6,7 +6,10 @@ const app = new Axinite(config);
 app.registerCommand(
     new ChatInputCommand()
         .name("ping")
-        .description("asdf"),
+        .description("asdf")
+        .option("string", (option) => option.name("value1").description("string").autocomplete())
+        .option("number", (option) => option.name("value2").description("string").autocomplete())
+        .option("channel", (option) => option.name("value3").description("string")),
     async ({ interaction, callback }) => {
         callback.embeds(
             new Embed()
@@ -26,6 +29,10 @@ app.registerCommand(
         );
     }
 );
+
+app.registerAutocomplete("ping", ({ interaction, callback }) => {
+    console.log(interaction.data.options);
+});
 
 app.registerCommand(new UserContextMenuCommand()
     .name("사용자"),

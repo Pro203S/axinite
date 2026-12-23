@@ -1,7 +1,7 @@
 import BitWise from "../../lib/bitwise.js";
-import ApplicationCommandOption, { type CMD_ApplicationCommandOptionName } from "./../option.js";
+import ApplicationCommandOption from "./../option.js";
 import { PermissionBits } from "./../permissions.js";
-import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandSubcommand, CMD_ApplicationCommandSubcommandGroup, CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
+import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandOptionName, CMD_ApplicationCommandSubcommand, CMD_ApplicationCommandSubcommandGroup, CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
 function isSubcommandOrGroup(option: CMD_ApplicationCommandOption): option is CMD_ApplicationCommandSubcommand | CMD_ApplicationCommandSubcommandGroup {
     return option.type === 1 || option.type === 2;

@@ -1,21 +1,5 @@
 import type { CNL_ChannelType } from "../channels/types.js";
-import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandOptionChoice, CMD_ApplicationCommandOptionType, CMD_ApplicationCommandParameter, CMD_ApplicationCommandSubcommand, CMD_AttachmentFileType, CMD_Localizations } from "./types.js";
-
-const optionTypes = {
-    sub_command: 1,
-    sub_command_group: 2,
-    string: 3,
-    integer: 4,
-    boolean: 5,
-    user: 6,
-    channel: 7,
-    role: 8,
-    mentionable: 9,
-    number: 10,
-    attachment: 11
-} as const satisfies Record<string, CMD_ApplicationCommandOptionType>;
-
-export type CMD_ApplicationCommandOptionName = keyof typeof optionTypes;
+import { CMD_ApplicationCommandOptionMap, type CMD_ApplicationCommandOption, type CMD_ApplicationCommandOptionChoice, type CMD_ApplicationCommandOptionName, type CMD_ApplicationCommandOptionType, type CMD_ApplicationCommandParameter, type CMD_ApplicationCommandSubcommand, type CMD_AttachmentFileType, type CMD_Localizations } from "./types.js";
 
 type CMD_ParameterType = Exclude<CMD_ApplicationCommandOptionName, "sub_command" | "sub_command_group">;
 type CMD_ChoiceValue<Type extends CMD_ApplicationCommandOptionName> = Type extends "string" ? string : Type extends "integer" | "number" ? number : never;
@@ -42,7 +26,7 @@ export default class ApplicationCommandOption<Type extends CMD_ApplicationComman
     } = {};
 
     constructor(private readonly _type: Type) {
-        if (!Object.hasOwn(optionTypes, _type)) throw new TypeError(`Unknown command option type ${_type}.`);
+        if (!Object.hasOwn(CMD_ApplicationCommandOptionMap, _type)) throw new TypeError(`Unknown command option type ${_type}.`);
     }
 
     name(name: string): this;
@@ -130,16 +114,16 @@ export default class ApplicationCommandOption<Type extends CMD_ApplicationComman
     option(option: CMD_ApplicationCommandOption | ApplicationCommandOption): this {
         this.assertType("sub_command", "sub_command_group");
         const data = option instanceof ApplicationCommandOption ? option.getJSON() : option;
-        if (this._type === "sub_command" && (data.type === optionTypes.sub_command || data.type === optionTypes.sub_command_group)) throw new TypeError("Subcommands can only contain parameters.");
-        if (this._type === "sub_command_group" && data.type !== optionTypes.sub_command) throw new TypeError("Subcommand groups can only contain subcommands.");
+        if (this._type === "sub_command" && (data.type === CMD_ApplicationCommandOptionMap.sub_command || data.type === CMD_ApplicationCommandOptionMap.sub_command_group)) throw new TypeError("Subcommands can only contain parameters.");
+        if (this._type === "sub_command_group" && data.type !== CMD_ApplicationCommandOptionMap.sub_command) throw new TypeError("Subcommand groups can only contain subcommands.");
         this._body.options = [...(this._body.options ?? []), data];
         return this;
     }
 
-    getJSON(): CMD_ApplicationCommandOption & { "type": (typeof optionTypes)[Type] } {
+    getJSON(): CMD_ApplicationCommandOption & { "type": (typeof CMD_ApplicationCommandOptionMap)[Type] } {
         const { name, description } = this._body;
         if (!name || !description) throw new TypeError("Command options require a name and description.");
-        return { ...this._body, name, description, "type": optionTypes[this._type] } as CMD_ApplicationCommandOption & { "type": (typeof optionTypes)[Type] };
+        return { ...this._body, name, description, "type": CMD_ApplicationCommandOptionMap[this._type] } as CMD_ApplicationCommandOption & { "type": (typeof CMD_ApplicationCommandOptionMap)[Type] };
     }
 
     private assertType(...types: CMD_ApplicationCommandOptionName[]): void {
