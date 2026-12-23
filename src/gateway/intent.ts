@@ -23,7 +23,3 @@ export const GatewayIntentBits = {
 };
 
 export const GatewayAllIntents = Object.values(GatewayIntentBits).reduce((acc, value) => acc | value, 0);
-
-export function GatewayIntentsValue(bits: number[]): number {
-    return bits.reduce((acc, bit) => acc | bit, 0);
-}

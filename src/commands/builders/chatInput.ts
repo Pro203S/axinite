@@ -1,5 +1,6 @@
+import BitWise from "../../lib/bitwise.js";
 import ApplicationCommandOption, { type CMD_ApplicationCommandOptionName } from "./../option.js";
-import { PermissionBits, PermissionsValue } from "./../permissions.js";
+import { PermissionBits } from "./../permissions.js";
 import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandSubcommand, CMD_ApplicationCommandSubcommandGroup, CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
 function isSubcommandOrGroup(option: CMD_ApplicationCommandOption): option is CMD_ApplicationCommandSubcommand | CMD_ApplicationCommandSubcommandGroup {
@@ -9,7 +10,7 @@ function isSubcommandOrGroup(option: CMD_ApplicationCommandOption): option is CM
 export default class ChatInputCommand {
     private _body: Partial<typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<1> : CMD_CreateGuildApplicationCommandBody<1>> = {};
 
-    constructor(private guildId?: string) { }
+    constructor(readonly guildId?: string) { }
 
     name(name: string): typeof this;
     name(localizations: CMD_Localizations): typeof this;
@@ -42,7 +43,7 @@ export default class ChatInputCommand {
     }
 
     defaultMemberPermissions(permissions: (keyof typeof PermissionBits)[]) {
-        this._body.default_member_permissions = PermissionsValue(permissions.map(v => PermissionBits[v])).toString();
+        this._body.default_member_permissions = BitWise.combine(permissions.map(v => PermissionBits[v]), 0n).toString();
         return this;
     }
 

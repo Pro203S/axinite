@@ -244,17 +244,40 @@ export type MSG_InteractionMetadata = MSG_CommandInteractionMetadata | MSG_Compo
 
 type MSG_ComponentBase<Type extends number> = { "type": Type; "id"?: number };
 
-export type MSG_ActionRow = MSG_ComponentBase<1> & { "components": (MSG_Button | MSG_Select | MSG_OverflowMenu)[] };
+export type MSG_ActionRow = MSG_ComponentBase<1> & { "components": (MSG_Button<keyof MSG_ButtonStyleType> | MSG_Select | MSG_OverflowMenu)[] };
 
-export type MSG_Button = MSG_ComponentBase<2> & {
-    "style": 1 | 2 | 3 | 4 | 5 | 6;
-    "label"?: string;
-    "emoji"?: Partial<MSG_PartialEmoji>;
-    "custom_id"?: string;
-    "sku_id"?: string;
-    "url"?: string;
-    "disabled"?: boolean;
-};
+export const MSG_ButtonStyle = {
+    "primary": 1,
+    "secondary": 2,
+    "success": 3,
+    "danger": 4,
+    "link": 5,
+    "premium": 6
+} as const;
+export type MSG_ButtonStyleType = typeof MSG_ButtonStyle;
+
+export type MSG_Button<Style extends keyof MSG_ButtonStyleType = keyof MSG_ButtonStyleType> = {
+    [S in Style]: MSG_ComponentBase<2> & {
+        "style": MSG_ButtonStyleType[S];
+        "label"?: string;
+        "emoji"?: Partial<MSG_PartialEmoji>;
+        "disabled"?: boolean;
+    } & (
+        S extends "link" ? {
+            "url": string;
+            "custom_id"?: never;
+            "sku_id"?: never;
+        } : S extends "premium" ? {
+            "sku_id": string;
+            "custom_id"?: never;
+            "url"?: never;
+        } : {
+            "custom_id": string;
+            "url"?: never;
+            "sku_id"?: never;
+        }
+    );
+}[Style];
 
 export type MSG_SelectType = 3 | 5 | 6 | 7 | 8;
 type MSG_SelectBase = { "custom_id": string; "placeholder"?: string; "min_values"?: number; "max_values"?: number; "required"?: boolean; "disabled"?: boolean };
@@ -276,7 +299,7 @@ export type MSG_Select = MSG_SelectBase & (
     (MSG_ComponentBase<8> & { "default_values"?: MSG_SelectDefaultValue<"channel">[]; "channel_types"?: CNL_ChannelType[] })
 );
 
-export type MSG_Section = MSG_ComponentBase<9> & { "components": MSG_TextDisplay[]; "accessory": MSG_Button | MSG_Thumbnail | MSG_OverflowMenu };
+export type MSG_Section = MSG_ComponentBase<9> & { "components": MSG_TextDisplay[]; "accessory": MSG_Button<keyof MSG_ButtonStyleType> | MSG_Thumbnail | MSG_OverflowMenu };
 export type MSG_TextDisplay = MSG_ComponentBase<10> & { "content": string };
 export type MSG_Thumbnail = MSG_ComponentBase<11> & { "media": MSG_UnfurledMedia; "description"?: string | null; "spoiler"?: boolean; "size"?: 1 | 3 | 4 };
 export type MSG_MediaGallery = MSG_ComponentBase<12> & { "items": { "media": MSG_UnfurledMedia; "description"?: string | null; "spoiler"?: boolean }[] };

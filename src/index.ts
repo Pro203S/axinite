@@ -9,12 +9,22 @@ export type {
     GAT_UpdateMessageInteractionResponse
 } from './api/gateway.js';
 
+export {
+    GAT_MessageComponentTypeMap as MessageComponentType,
+} from './api/gateway.js';
+
+export {
+    MSG_ButtonStyle as ButtonStyle
+} from './messages/types.js';
+
 export { default as ChatInputCommand } from './commands/builders/chatInput.js';
 export { default as UserContextMenuCommand } from './commands/builders/userContextMenu.js';
 export { default as MessageContextMenuCommand } from './commands/builders/messageContextMenu.js';
 export { default as EntryPointCommand } from './commands/builders/entryPoint.js';
 export { default as ApplicationCommandOption } from './commands/option.js';
-export { GatewayIntentBits, GatewayAllIntents, GatewayIntentsValue } from './gateway/intent.js';
-export { PermissionBits, AllPermissions, PermissionsValue } from './commands/permissions.js';
+export { default as Embed } from './messages/builders/embed.js';
+export { GatewayIntentBits, GatewayAllIntents } from './gateway/intent.js';
+export { PermissionBits, AllPermissions } from './commands/permissions.js';
+export { default as BitWise } from './lib/bitwise.js';
 
 export default Axinite;

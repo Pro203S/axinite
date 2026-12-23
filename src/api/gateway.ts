@@ -191,16 +191,49 @@ export type GAT_AutocompleteInteraction = GAT_InteractionBase & {
     "data": Omit<GAT_ApplicationCommandInteractionData, "options"> & { "options"?: Partial<CMD_ApplicationCommandOptions>[] };
 }
 
-export type GAT_MessageComponentInteractionData = {
+export type GAT_MessageComponentInteractionData<T extends keyof GAT_MessageInteractableComponents = keyof GAT_MessageInteractableComponents> = {
     "custom_id": string;
-    "component_type": MSG_Component["type"],
+    "component_type": typeof GAT_MessageComponentTypeMap[T],
     "values"?: MSG_SelectOption[],
     "resolved"?: GAT_ResolvedData
 };
 
-export type GAT_MessageComponentInteraction = GAT_InteractionBase & {
+export const GAT_MessageComponentTypeMap = {
+    "action_row": 1,
+    "button": 2, // interactive
+    "string_select": 3, // interactive
+    "text_input": 4, // interactive
+    "user_select": 5, // interactive
+    "role_select": 6, // interactive
+    "mentionable_select": 7, // interactive
+    "channel_select": 8, // interactive
+    "section": 9, // interactive
+    "text_display": 10,
+    "thumbnail": 11,
+    "media_gallery": 12,
+    "file": 13,
+    "separator": 14,
+    "container": 17,
+    "label": 18,
+    "file_upload": 19, // interactive
+    "radio_group": 21, // interactive
+    "checkbox_group": 22, // interactive
+    "checkbox": 23, // interactive
+    "collapsible": 24,
+    "overflow_menu": 25, // interactive
+    "menu_action_item": 26, // interactive
+    "color_picker": 28 // interactive
+} as const;
+
+export type GAT_MessageInteractableComponents = Omit<typeof GAT_MessageComponentTypeMap,
+    "action_row" | "text_display" | "thumbnail" |
+    "media_gallery" | "file" | "separator" |
+    "container" | "label" | "collapsible"
+>;
+
+export type GAT_MessageComponentInteraction<T extends keyof GAT_MessageInteractableComponents = keyof GAT_MessageInteractableComponents> = GAT_InteractionBase & {
     "type": 3;
-    "data": GAT_MessageComponentInteractionData;
+    "data": GAT_MessageComponentInteractionData<T>;
 }
 
 export type GAT_ModalSubmitInteractionData = {
@@ -273,7 +306,7 @@ export type GAT_InteractionResponseData<T extends GAT_InteractionResponse["type"
     T extends 5 ? { "flags"?: 0 | 64 } :
     T extends 7 ? GAT_MessageInteractionResponseData :
     T extends 8 ? { "choices": CMD_ApplicationCommandOptionChoice[] } :
-    T extends 9 ? GAT_ModalInteractionResponseData : undefined
+    T extends 9 ? GAT_ModalInteractionResponseData : null | undefined
 
 
 export type GAT_InteractionCallbackResponse = {
@@ -284,9 +317,9 @@ export type GAT_InteractionCallbackResponse = {
         "response_message_ephemeral"?: boolean;
     };
     "resource"?:
-        { "type": 4 | 7; "message"?: MSG_Message; "activity_instance"?: never } |
-        { "type": 12; "activity_instance"?: { "id": string }; "message"?: never } |
-        { "type": Exclude<GAT_InteractionResponse["type"], 4 | 7 | 12>; "message"?: never; "activity_instance"?: never };
+    { "type": 4 | 7; "message"?: MSG_Message; "activity_instance"?: never } |
+    { "type": 12; "activity_instance"?: { "id": string }; "message"?: never } |
+    { "type": Exclude<GAT_InteractionResponse["type"], 4 | 7 | 12>; "message"?: never; "activity_instance"?: never };
 };
 
 export type GAT_RateLimitedData = {

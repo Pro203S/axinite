@@ -1,10 +1,11 @@
-import { PermissionBits, PermissionsValue } from "./../permissions.js";
+import BitWise from "../../lib/bitwise.js";
+import { PermissionBits } from "./../permissions.js";
 import type { CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
 export default class UserContextMenuCommand {
     private _body: Partial<typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2>> = {};
 
-    constructor(private guildId?: string) { this._body.type = 2; }
+    constructor(readonly guildId?: string) { this._body.type = 2; }
 
     name(name: string): typeof this;
     name(localizations: CMD_Localizations): typeof this;
@@ -36,7 +37,7 @@ export default class UserContextMenuCommand {
     }
 
     defaultMemberPermissions(permissions: (keyof typeof PermissionBits)[]) {
-        this._body.default_member_permissions = PermissionsValue(permissions.map(v => PermissionBits[v])).toString();
+        this._body.default_member_permissions = BitWise.combine(permissions.map(v => PermissionBits[v]), 0n).toString();
         return this;
     }
 

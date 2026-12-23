@@ -5,7 +5,8 @@ const FILE_NAME = ".axinite.json";
 
 type Data = Partial<{
     "NOTICE": "This is an Axinite data file. DO NOT COMMIT OR MODIFY THIS FILE",
-    "commands": string
+    "commands": string,
+    [K: `command_${string}`]: Record<string, string>
 }>;
 
 async function ensure() {
@@ -26,6 +27,16 @@ async function write(data: Data): Promise<void> {
 }
 
 const data = {
+    async getCommandGuildIds(applicationId: string): Promise<string[]> {
+        const guildIds: string[] = [];
+        for (const [key, cache] of Object.entries(await read())) {
+            const guildId = /^command_(\d+)$/.exec(key)?.[1];
+            if (guildId !== undefined && typeof cache === "object" && typeof cache?.[applicationId] === "string") {
+                guildIds.push(guildId);
+            }
+        }
+        return guildIds;
+    },
     async get<K extends keyof Data>(key: K): Promise<Data[K]> {
         return (await read())[key];
     },

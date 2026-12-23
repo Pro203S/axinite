@@ -1,4 +1,4 @@
-import Axinite, { ChatInputCommand, EntryPointCommand, MessageContextMenuCommand, UserContextMenuCommand } from "../../dist";
+import Axinite, { ButtonStyle, ChatInputCommand, EntryPointCommand, MessageComponentType, MessageContextMenuCommand, UserContextMenuCommand, Embed } from "../../dist";
 import { config } from "./env";
 
 const app = new Axinite(config);
@@ -8,15 +8,22 @@ app.registerCommand(
         .name("ping")
         .description("asdf"),
     async ({ interaction, callback }) => {
-        await callback.create("message", {
-            "content": "asdf"
-        });
-
-        await callback.edit({
-            "content": "asdf2"
-        });
-
-        await callback.delete();
+        callback.embeds(
+            new Embed()
+                .title("제목")
+                .color("#f128ad"),
+            {
+                "components": [{
+                    "type": 1,
+                    "components": [{
+                        "type": MessageComponentType.button,
+                        "custom_id": "custom_id",
+                        "style": ButtonStyle.primary,
+                        "label": "asdf"
+                    }]
+                }]
+            }
+        );
     }
 );
 
@@ -44,5 +51,8 @@ app.registerCommand(new EntryPointCommand()
     }
 );
 
+app.registerComponent("button", "custom_id", async ({ interaction, callback }) => {
+    await callback.message("```json\n" + JSON.stringify(interaction.data, null, 2) + "\n```");
+});
 
 await app.login(({ user }) => console.log(`${user.username}#${user.discriminator}로 로그인!`));

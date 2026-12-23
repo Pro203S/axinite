@@ -1,4 +1,5 @@
-import { PermissionBits, PermissionsValue } from "./../permissions.js";
+import BitWise from "../../lib/bitwise.js";
+import { PermissionBits } from "./../permissions.js";
 import type { CMD_CreateGlobalApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
 export default class EntryPointCommand {
@@ -51,7 +52,7 @@ export default class EntryPointCommand {
     }
 
     defaultMemberPermissions(permissions: (keyof typeof PermissionBits)[]) {
-        this._body.default_member_permissions = PermissionsValue(permissions.map(v => PermissionBits[v])).toString();
+        this._body.default_member_permissions = BitWise.combine(permissions.map(v => PermissionBits[v]), 0n).toString();
         return this;
     }
 

@@ -54,7 +54,3 @@ export const PermissionBits = {
 };
 
 export const AllPermissions = Object.values(PermissionBits).reduce((acc, value) => acc | value, 0n);
-
-export function PermissionsValue(bits: bigint[]): bigint {
-    return bits.reduce((acc, bit) => acc | bit, 0n);
-}

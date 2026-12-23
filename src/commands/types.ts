@@ -1,10 +1,9 @@
 import type {
-    GAT_ApplicationCommandInteraction, GAT_ApplicationCommandInteractionData, GAT_ApplicationCommandInteractionResponse,
-    GAT_AutocompleteInteraction, GAT_AutocompleteInteractionResponse, GAT_CommandPermissionsUpdateData, GAT_Interaction,
-    GAT_LaunchActivityInteractionResponse, GAT_MessageInteractionResponseData, GAT_ResolvedData
+    GAT_ApplicationCommandInteraction, GAT_ApplicationCommandInteractionData,
+    GAT_AutocompleteInteractionResponse, GAT_CommandPermissionsUpdateData, GAT_Interaction,
+    GAT_LaunchActivityInteractionResponse, GAT_MessageComponentInteraction, GAT_MessageInteractableComponents, GAT_ResolvedData
 } from "../api/gateway.js";
 import type { CNL_ChannelType } from "../channels/types.js";
-import type { MSG_InternalAcceptables } from "../messages/types.js";
 import type ChatInputCommand from "./builders/chatInput.js";
 import type EntryPointCommand from "./builders/entryPoint.js";
 import type MessageContextMenuCommand from "./builders/messageContextMenu.js";
@@ -140,6 +139,11 @@ export type CMD_LaunchActivityResponse = GAT_LaunchActivityInteractionResponse;
 
 export type CMD_HandlerCallback<T extends CMD_CommandCreators> = (context: {
     interaction: GAT_ApplicationCommandInteraction<NonNullable<ReturnType<T["getJSON"]>["type"]>>;
+    callback: Interaction
+}) => void;
+
+export type CMD_ComponentHandler<T extends keyof GAT_MessageInteractableComponents> = (context: {
+    interaction: GAT_MessageComponentInteraction<T>,
     callback: Interaction
 }) => void;
 
