@@ -1,5 +1,5 @@
 import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../api/gateway.js";
-import type { MSG_ModalComponent, MSG_Select, MSG_TextDisplay } from "../types.js";
+import type { MSG_ModalComponent, MSG_Select } from "../types.js";
 import {
     checkCount, checkCustomId, ComponentChannelType, encodeComponentFields, resolveComponent, type ComponentEnumFields, type ComponentField,
     type ComponentFieldName, type ComponentFields, type ComponentInput, type ComponentSlot, type ComponentView, type NamedComponentFields
@@ -37,8 +37,6 @@ type ModalBuilderFields = {
     [Type in ModalName]: NamedComponentFields<ComponentFields<ModalPayload<Type>>, Type extends keyof typeof ComponentEnums ? (typeof ComponentEnums)[Type] : {}>;
 };
 type BuilderFields<Type extends ModalName> = ModalBuilderFields[Type];
-type SelectName = { [Type in ModalName]: ModalPayload<Type> extends MSG_Select ? Type : never }[ModalName];
-type SelectFields = { [Type in SelectName]: BuilderFields<Type> & { "type": Type } }[SelectName];
 type ModalDraft = { [Field in Exclude<ComponentFieldName<ModalData>, "type">]?: ComponentField<ModalData, Field> };
 
 const modalInputTypes = Object.values(ComponentType).filter(type => type !== ComponentType.text_display && type !== ComponentType.label);
@@ -113,42 +111,6 @@ class ModalComponent<Type extends ModalName = ModalName> {
         return this;
     }
 
-    static textDisplay(content: string, options: Pick<MSG_TextDisplay, "id"> = {}): PublicModalComponent<"text_display"> {
-        return ModalComponent.create("text_display", { ...options, content });
-    }
-
-    static label(label: string, input: ComponentInput<ModalInput | MSG_Select>, options: Pick<ModalLabel, "id" | "description"> = {}): PublicModalComponent<"label"> {
-        return ModalComponent.create("label", { ...options, label, "component": resolveModalInput(input) });
-    }
-
-    static select<Type extends SelectName>({ type, ...options }: SelectFields & { "type": Type }): PublicModalComponent<Type> {
-        return ModalComponent.create(type, options);
-    }
-
-    static textInput(options: BuilderFields<"text_input">): PublicModalComponent<"text_input"> {
-        return ModalComponent.create("text_input", options);
-    }
-
-    static fileUpload(options: BuilderFields<"file_upload">): PublicModalComponent<"file_upload"> {
-        return ModalComponent.create("file_upload", options);
-    }
-
-    static radioGroup(options: BuilderFields<"radio_group">): PublicModalComponent<"radio_group"> {
-        return ModalComponent.create("radio_group", options);
-    }
-
-    static checkboxGroup(options: BuilderFields<"checkbox_group">): PublicModalComponent<"checkbox_group"> {
-        return ModalComponent.create("checkbox_group", options);
-    }
-
-    static checkbox(options: BuilderFields<"checkbox">): PublicModalComponent<"checkbox"> {
-        return ModalComponent.create("checkbox", options);
-    }
-
-    static colorPicker(options: BuilderFields<"color_picker">): PublicModalComponent<"color_picker"> {
-        return ModalComponent.create("color_picker", options);
-    }
-
     getJSON(): ModalPayload<Type> {
         this.validate();
         return structuredClone({ ...this._body, "type": ComponentType[this._type] }) as ModalPayload<Type>;
@@ -156,12 +118,6 @@ class ModalComponent<Type extends ModalName = ModalName> {
 
     toJSON(): ModalPayload<Type> {
         return this.getJSON();
-    }
-
-    private static create<Type extends ModalName>(type: Type, fields: object): PublicModalComponent<Type> {
-        const component = new ModalComponent(type).applyFields(fields);
-        component.validate();
-        return component as ModalComponent<Type> & PublicModalComponent<Type>;
     }
 
     private applyFields(fields: object): this {

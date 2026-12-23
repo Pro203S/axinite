@@ -1,12 +1,11 @@
 import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../api/gateway.js";
 import { MSG_ButtonStyle } from "../types.js";
 import type {
-    MSG_ActionRow, MSG_Button, MSG_Collapsible, MSG_Component, MSG_Container, MSG_File, MSG_MediaGallery, MSG_MenuActionItem,
-    MSG_OverflowMenu, MSG_Section, MSG_Select, MSG_TextDisplay
+    MSG_ActionRow, MSG_Button, MSG_Component, MSG_Container, MSG_MenuActionItem, MSG_Section, MSG_TextDisplay
 } from "../types.js";
 import {
     checkCount, checkCustomId, ComponentChannelType, encodeComponentFields, resolveComponent, type ComponentEnumFields, type ComponentField,
-    type ComponentFieldName, type ComponentFields, type ComponentInput, type ComponentSlot, type ComponentView, type NamedComponentFields
+    type ComponentFieldName, type ComponentFields, type ComponentSlot, type ComponentView, type NamedComponentFields
 } from "./componentFields.js";
 
 const ComponentType = {
@@ -40,7 +39,6 @@ const ComponentEnums = {
 type ComponentData = Exclude<MSG_Component, MSG_TextDisplay> | MSG_ActionRow["components"][number] | MSG_Section["accessory"] | MSG_MenuActionItem;
 type ComponentName = keyof typeof ComponentType;
 type ComponentPayload<Type extends ComponentName> = Type extends ComponentName ? Extract<ComponentData, { "type": (typeof ComponentType)[Type] }> : never;
-type SelectName = { [Type in ComponentName]: ComponentPayload<Type> extends MSG_Select ? Type : never }[ComponentName];
 type ComponentDraft = {
     [Field in Exclude<ComponentFieldName<ComponentData>, "type" | "components">]?: ComponentField<ComponentData, Field>;
 } & { "components"?: (MSG_Container["components"][number] | MSG_ActionRow["components"][number])[] };
@@ -56,10 +54,6 @@ type ComponentBuilderFields = {
     >;
 };
 type BuilderFields<Type extends ComponentName> = ComponentBuilderFields[Type];
-type SelectFields = { [Type in SelectName]: BuilderFields<Type> & { "type": Type } }[SelectName];
-type MediaGalleryItem = Omit<MSG_MediaGallery["items"][number], "media"> & { "url": string };
-type CollapsibleItem = Omit<MSG_Collapsible["items"][number], "components"> & { "components": readonly ComponentInput<MSG_Collapsible["items"][number]["components"][number]>[] };
-type OverflowMenuGroup = Omit<MSG_OverflowMenu["groups"][number], "components"> & { "components": readonly ComponentInput<MSG_MenuActionItem>[] };
 
 class Component<Type extends ComponentName = ComponentName> {
     private _body: ComponentDraft = {};
@@ -133,54 +127,6 @@ class Component<Type extends ComponentName = ComponentName> {
         return this;
     }
 
-    static actionRow(components: readonly ComponentInput<MSG_ActionRow["components"][number]>[], options: Pick<MSG_ActionRow, "id"> = {}): PublicComponent<"action_row"> {
-        return Component.create("action_row", { ...options, "components": components.map(resolveComponent) });
-    }
-
-    static button(options: BuilderFields<"button">): PublicComponent<"button"> {
-        return Component.create("button", options);
-    }
-
-    static select<Type extends SelectName>({ type, ...options }: SelectFields & { "type": Type }): PublicComponent<Type> {
-        return Component.create(type, options);
-    }
-
-    static section(components: readonly ComponentInput<MSG_Section["components"][number]>[], accessory: ComponentInput<MSG_Section["accessory"]>, options: Pick<MSG_Section, "id"> = {}): PublicComponent<"section"> {
-        return Component.create("section", { ...options, "components": components.map(resolveComponent), "accessory": resolveComponent(accessory) });
-    }
-
-    static thumbnail(url: string, options: Omit<BuilderFields<"thumbnail">, "media"> = {}): PublicComponent<"thumbnail"> {
-        return Component.create("thumbnail", { ...options, "media": { url } });
-    }
-
-    static mediaGallery(items: readonly MediaGalleryItem[], options: Pick<MSG_MediaGallery, "id"> = {}): PublicComponent<"media_gallery"> {
-        return Component.create("media_gallery", { ...options, "items": items.map(({ url, ...item }) => ({ ...item, "media": { url } })) });
-    }
-
-    static file(url: `attachment://${string}`, options: Pick<MSG_File, "id" | "spoiler"> = {}): PublicComponent<"file"> {
-        return Component.create("file", { ...options, "file": { url } });
-    }
-
-    static separator(options: BuilderFields<"separator"> = {}): PublicComponent<"separator"> {
-        return Component.create("separator", options);
-    }
-
-    static container(components: readonly ComponentInput<MSG_Container["components"][number]>[], options: Omit<MSG_Container, "type" | "components"> = {}): PublicComponent<"container"> {
-        return Component.create("container", { ...options, "components": components.map(resolveComponent) });
-    }
-
-    static collapsible(items: readonly CollapsibleItem[], options: Pick<MSG_Collapsible, "id"> = {}): PublicComponent<"collapsible"> {
-        return Component.create("collapsible", { ...options, "items": items.map(({ components, ...item }) => ({ ...item, "components": components.map(resolveComponent) })) });
-    }
-
-    static overflowMenu(groups: readonly OverflowMenuGroup[], options: Pick<MSG_OverflowMenu, "id"> = {}): PublicComponent<"overflow_menu"> {
-        return Component.create("overflow_menu", { ...options, "groups": groups.map(({ components, ...group }) => ({ ...group, "components": components.map(resolveComponent) })) });
-    }
-
-    static menuActionItem(options: BuilderFields<"menu_action_item">): PublicComponent<"menu_action_item"> {
-        return Component.create("menu_action_item", options);
-    }
-
     getJSON(): ComponentPayload<Type> {
         this.validate();
         return structuredClone({ ...this._body, "type": ComponentType[this._type] }) as ComponentPayload<Type>;
@@ -188,12 +134,6 @@ class Component<Type extends ComponentName = ComponentName> {
 
     toJSON(): ComponentPayload<Type> {
         return this.getJSON();
-    }
-
-    private static create<Type extends ComponentName>(type: Type, fields: object): PublicComponent<Type> {
-        const component = new Component(type).applyFields(fields);
-        component.validate();
-        return component as Component<Type> & PublicComponent<Type>;
     }
 
     private applyFields(fields: object): this {

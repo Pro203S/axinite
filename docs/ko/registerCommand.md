@@ -119,6 +119,7 @@ new Axinite(config)
 |embeds|임베드 메시지 전송|
 |defer|메시지 답장 지연|
 |modal|모달 띄우기|
+|launchActivity|활동 실행하기|
 |raw|커스텀 데이터 전송|
 
 또한 `edit` 함수로 메시지를 수정하고, `delete` 함수로 메시지를 삭제할 수 있습니다.  

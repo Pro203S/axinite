@@ -60,6 +60,11 @@ export default class Callback {
         return;
     }
 
+    async launchActivity() {
+        await this.create("launch_activity", null);
+        return;
+    }
+
     async original() {
         return await this.rest.get(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`);
     }
