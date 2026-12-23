@@ -27,12 +27,14 @@ let commandSync = Promise.resolve();
 
 export default class Axinite {
     private readonly _identifyBuckets = new Map<number, Promise<number>>();
-    private _gateway?: Gateway;
-    private _login?: { started: Promise<void>; ready: Promise<GAT_ReadyData> };
+    private _login?: { gateway: Gateway; started: Promise<void>; ready: Promise<GAT_ReadyData> };
+    private _loginController = new AbortController();
     private readonly _commandHandlers = new Map<string | undefined, Map<string, RegisteredCommand>>();
     private readonly _componentHandlers = new Map<string, CMD_ComponentHandler<any>>();
-    private readonly _autocompleteHandlers = new Map<string, CMD_AutocompleteHandler>();
-    private _dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>();
+    private readonly _autocompleteHandlers = new Map<string | undefined, Map<string, CMD_AutocompleteHandler>>();
+    private _dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>({
+        INTERACTION_CREATE: error => console.error("Discord interaction handler failed.", error)
+    });
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
 
     private _rest!: REST;
@@ -62,7 +64,8 @@ export default class Axinite {
 
             // handle autocomplete
             if (interaction.type === 4) {
-                const handler = this._autocompleteHandlers.get(interaction.data.name);
+                const { name, guild_id: guildId } = interaction.data;
+                const handler = this._autocompleteHandlers.get(guildId)?.get(name);
                 if (!handler) return;
 
                 return handler({ interaction, callback: new AutocompleteCallback(this._rest, interaction.id, interaction.token) });
@@ -88,8 +91,14 @@ export default class Axinite {
         return this;
     }
 
-    registerAutocomplete(cmdName: string, handler: CMD_AutocompleteHandler): Axinite {
-        this._autocompleteHandlers.set(cmdName, handler);
+    registerAutocomplete(cmdName: string, handler: CMD_AutocompleteHandler, guildId?: string): Axinite {
+        if (guildId !== undefined && (typeof guildId !== "string" || !/^\d+$/.test(guildId))) {
+            throw new TypeError("Guild commands require a Discord guild ID.");
+        }
+
+        const handlers = this._autocompleteHandlers.get(guildId) ?? new Map<string, CMD_AutocompleteHandler>();
+        handlers.set(cmdName, handler);
+        this._autocompleteHandlers.set(guildId, handlers);
 
         return this;
     }
@@ -113,10 +122,11 @@ export default class Axinite {
     }
 
     setPresence(data: USR_PresenceUpdateData): void {
-        if (!this._gateway) throw new Error("Gateway is not connected.");
+        const gateway = this._login?.gateway;
+        if (!gateway) throw new Error("Gateway is not connected.");
 
         const { status, since = status === "idle" ? Date.now() : null, afk, activities } = data;
-        this._gateway.send({
+        gateway.send({
             "op": 3,
             "d": {
                 since,
@@ -128,46 +138,56 @@ export default class Axinite {
     }
 
     async login(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {
+        const signal = this._loginController.signal;
         // Command syncs share the same cache file.
-        const sync = commandSync.then(() => this.syncCommands());
+        const sync = commandSync.then(() => {
+            signal.throwIfAborted();
+            return this.syncCommands();
+        });
         commandSync = sync.catch(() => { });
-        await sync;
+
+        const cancelled = Promise.withResolvers<never>();
+        const onAbort = () => cancelled.reject(signal.reason);
+        signal.addEventListener("abort", onAbort, { once: true });
+        try {
+            await Promise.race([sync, cancelled.promise]);
+        } finally {
+            signal.removeEventListener("abort", onAbort);
+        }
+        signal.throwIfAborted();
 
         // 실제 로그인
         if (!this._login) {
             const { apiVersion, intents = 0, shardCount } = this.config;
             const intentBits = typeof intents === "number" ? intents : BitWise.combine(intents.map(intent => GatewayIntentBits[intent]));
             const gateway = new Gateway(this._rest, intentBits, this._identifyBuckets, shardCount, apiVersion);
-            this._gateway = gateway;
 
             const firstReady = gateway.waitFor("READY");
             const started = gateway.connect(this._dispatchEventEmitter, this._eventEmitter);
             const ready = Promise.all([started, firstReady]).then(([, data]) => data);
-            this._login = { started, ready };
+            this._login = { gateway, started, ready };
 
-            void started.catch(() => {
-                gateway.disconnect();
-                if (this._gateway === gateway) {
-                    this._gateway = undefined;
-                    this._login = undefined;
-                }
-            });
+            gateway.signal.addEventListener("abort", () => {
+                if (this._login?.gateway === gateway) this._login = undefined;
+            }, { once: true });
+            void started.catch(error => gateway.disconnect(error));
             // Login calls without a handler only await the Gateway startup.
             void ready.catch(() => { });
         }
 
-        const login = this._login;
-        if (!handler) return login.started;
+        const { gateway, started, ready } = this._login;
+        if (!handler) return started;
 
-        const context = await login.ready;
-        if (this._login !== login) throw new DOMException("Discord login was cancelled.", "AbortError");
+        const context = await ready;
+        gateway.signal.throwIfAborted();
         await handler(context);
     }
 
     async logout(): Promise<void> {
-        this._gateway?.disconnect();
-        this._gateway = undefined;
-        this._login = undefined;
+        const reason = new DOMException("Discord login was cancelled.", "AbortError");
+        this._loginController.abort(reason);
+        this._loginController = new AbortController();
+        this._login?.gateway.disconnect(reason);
     }
 
     private async syncCommands(): Promise<void> {

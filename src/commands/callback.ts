@@ -39,11 +39,8 @@ export default class Callback {
     }
 
     async embeds(embeds: Embed | Embed[], options?: Omit<GAT_InteractionResponseData<4>, "embeds">) {
-        const e: Embed[] = [];
-        if (!("length" in embeds)) e.push(embeds);
-
         await this.create("message", {
-            "embeds": e.map(v => v.getJSON()),
+            "embeds": (Array.isArray(embeds) ? embeds : [embeds]).map(embed => embed.getJSON()),
             ...options
         });
         return;

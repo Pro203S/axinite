@@ -6,13 +6,21 @@ import ws from "./socket";
 const fatalCloseCodes = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 const invalidSessionCloseCodes = new Set([1000, 1001, 4003, 4007, 4009]);
 const helloTimeout = 30_000;
+const sendWindow = 60_000;
+const sendLimit = 120;
 
 type ShardInfo = [id: number, count: number];
 type Identify = (open: () => Promise<boolean>) => Promise<boolean>;
+type OutboundPayload = { op: number; d: unknown };
+
+function nextSendAt(sentAt: number[], limit: number, now: number): number {
+    while (sentAt[0] !== undefined && sentAt[0] + sendWindow <= now) sentAt.shift();
+    return sentAt.length >= limit ? sentAt[0]! + sendWindow : now;
+}
 
 export default class Shard {
     private _closeSocket?: (code: number, reason: string) => void;
-    private _readySocket?: ws;
+    private _send?: (data: OutboundPayload) => void;
     private _session?: GAT_ReadyData;
     private _sequence: number | null = null;
 
@@ -25,6 +33,7 @@ export default class Shard {
         private readonly _signal: AbortSignal,
         private readonly _identify: Identify,
         private readonly _dispatch: (event: GAT_DispatchPayload) => void,
+        private readonly _onFailure: (error: unknown) => void,
         private readonly _controlEvents?: EventEmitter<GAT_ControlEvents>) { }
 
     connect(): Promise<void> {
@@ -34,8 +43,13 @@ export default class Shard {
             startedConnection = true;
             started.resolve();
         }).catch(error => {
+            if (this._signal.aborted) {
+                started.reject(this._signal.reason);
+                return;
+            }
             started.reject(error);
-            if (startedConnection && !this._signal.aborted) console.error(error);
+            this._onFailure(error);
+            if (startedConnection) console.error(error);
         });
         return started.promise;
     }
@@ -44,8 +58,8 @@ export default class Shard {
         this._closeSocket?.(1000, "Logged out");
     }
 
-    send(data: { op: number; d: unknown }): void {
-        this._readySocket?.send(data);
+    send(data: OutboundPayload): void {
+        this._send?.(data);
     }
 
     private async run(onAuthSent: () => void): Promise<void> {
@@ -86,6 +100,11 @@ export default class Shard {
 
         const socket = new ws(url.href);
         const authSent = Promise.withResolvers<boolean>();
+        const pending: OutboundPayload[] = [];
+        const sentAt: number[] = [];
+        const regularSentAt: number[] = [];
+        let regularLimit = sendLimit;
+        let sendTimer: NodeJS.Timeout | undefined;
         let heartbeatTimer: NodeJS.Timeout | undefined;
         let awaitingHeartbeatAck = false;
         let helloReceived = false;
@@ -93,16 +112,48 @@ export default class Shard {
         const close = (code: number, reason: string, remote = false) => {
             if (this._closeSocket !== close) return;
             this._closeSocket = undefined;
-            this._readySocket = undefined;
+            this._send = undefined;
             clearTimeout(helloTimer);
             clearTimeout(heartbeatTimer);
+            clearTimeout(sendTimer);
+            pending.length = 0;
             if (!remote) socket.disconnect(code);
             authSent.resolve(false);
             onClose({ code, reason });
         };
 
-        const sendHeartbeat = () => {
-            awaitingHeartbeatAck = socket.send({ op: 1, d: this._sequence });
+        const send = (data: OutboundPayload, now = performance.now()): boolean => {
+            if (nextSendAt(sentAt, sendLimit, now) > now || !socket.send(data)) return false;
+            sentAt.push(now);
+            return true;
+        };
+
+        const flush = () => {
+            sendTimer = undefined;
+            let sent = 0;
+            for (const data of pending) {
+                const now = performance.now();
+                const readyAt = Math.max(nextSendAt(sentAt, sendLimit, now), nextSendAt(regularSentAt, regularLimit, now));
+                if (readyAt > now) {
+                    sendTimer = setTimeout(flush, Math.ceil(readyAt - now));
+                    break;
+                }
+                if (!send(data, now)) break;
+                regularSentAt.push(now);
+                sent++;
+            }
+            pending.splice(0, sent);
+        };
+
+        const enqueue = (data: OutboundPayload) => {
+            pending.push(data);
+            if (sendTimer === undefined) flush();
+        };
+
+        const sendHeartbeat = (): boolean => {
+            awaitingHeartbeatAck = send({ op: 1, d: this._sequence });
+            if (!awaitingHeartbeatAck) close(4000, "Could not send Gateway heartbeat");
+            return awaitingHeartbeatAck;
         };
 
         const heartbeat = (interval: number) => {
@@ -110,8 +161,7 @@ export default class Shard {
                 close(4000, "Heartbeat was not acknowledged");
                 return;
             }
-            sendHeartbeat();
-            heartbeatTimer = setTimeout(() => heartbeat(interval), interval);
+            if (sendHeartbeat()) heartbeatTimer = setTimeout(() => heartbeat(interval), interval);
         };
 
         const helloTimer = setTimeout(() => close(4000, "Gateway did not send Hello"), helloTimeout);
@@ -131,7 +181,7 @@ export default class Shard {
                 case 0:
                     this._sequence = payload.s;
                     if (payload.t === "READY") this._session = payload.d;
-                    if (payload.t === "READY" || payload.t === "RESUMED") this._readySocket = socket;
+                    if (payload.t === "READY" || payload.t === "RESUMED") this._send = enqueue;
                     this._dispatch(payload);
                     break;
                 case 1:
@@ -150,11 +200,13 @@ export default class Shard {
                 case 10: {
                     if (helloReceived) return;
                     const interval = payload.d?.heartbeat_interval;
-                    if (!Number.isFinite(interval) || interval <= 0 || !socket.send(authentication)) {
+                    if (!Number.isFinite(interval) || interval <= 0 || !send(authentication)) {
                         close(4000, "Gateway handshake failed");
                         return;
                     }
                     helloReceived = true;
+                    // Reserve room for scheduled heartbeats, an immediate request, and authentication.
+                    regularLimit = Math.max(1, sendLimit - Math.ceil(sendWindow / interval) - 2);
                     clearTimeout(helloTimer);
                     heartbeatTimer = setTimeout(() => heartbeat(interval), Math.random() * interval);
                     authSent.resolve(true);

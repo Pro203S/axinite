@@ -11,12 +11,17 @@ export default class Gateway {
     private readonly _dispatch = new EventEmitter<GAT_DispatchEvents>();
     private readonly _shards: Shard[] = [];
     private readonly _pendingIdentifies = new Set<Promise<boolean>>();
+    private _presence?: Extract<GAT_SendEvents, { op: 3 }>;
     private _totalShards = 0;
     private _remainingStarts = 0;
     private _resetAt = 0;
     private _refresh?: Promise<GET_GatewayBot | void>;
 
     constructor(private readonly _rest: REST, private readonly _intents: number, private readonly _identifyBuckets: Map<number, Promise<number>>, private readonly _shardCount: number | "auto" = "auto", private readonly _version = 10) { }
+
+    get signal(): AbortSignal {
+        return this._controller.signal;
+    }
 
     onDispatch<K extends keyof GAT_DispatchEvents>(eventName: K, handler: (...args: GAT_DispatchEvents[K]) => void): void {
         this._dispatch.addListener(eventName, handler);
@@ -31,14 +36,16 @@ export default class Gateway {
         if (op === 2 || op === 6) {
             throw new Error("Discord Gateway manages Identify and Resume during connection setup.");
         }
+        if (op === 3) {
+            this._presence = data;
+            for (const shard of this._shards) shard.send(data);
+            return;
+        }
         if (this._totalShards === 0) return;
 
         const count = BigInt(this._totalShards);
         const shardId = (guildId: string) => Number((BigInt(guildId) >> 22n) % count);
         switch (op) {
-            case 3:
-                for (const shard of this._shards) shard.send(data);
-                break;
             case 4:
                 this._shards[shardId(d.guild_id)]?.send({ ...data, d: { ...d, channel_id: d.channel_id ?? null } });
                 break;
@@ -112,12 +119,17 @@ export default class Gateway {
             this._dispatch.emit(event.t, ...args);
             dispatchEvents?.emit(event.t, ...args);
         };
+        const fail = (error: unknown) => this.disconnect(error);
         for (let firstId = 0; firstId < count; firstId += limits.max_concurrency) {
             signal.throwIfAborted();
             const batch: Shard[] = [];
             for (let id = firstId; id < Math.min(firstId + limits.max_concurrency, count); id++) {
                 const identify = (open: () => Promise<boolean>) => this.queueIdentify(id % limits.max_concurrency, open);
-                batch.push(new Shard([id, count], url, this._version, this._intents, this._rest.token, signal, identify, dispatch, controlEvents));
+                const shard = new Shard([id, count], url, this._version, this._intents, this._rest.token, signal, identify, event => {
+                    if (this._presence && (event.t === "READY" || event.t === "RESUMED")) shard.send(this._presence);
+                    dispatch(event);
+                }, fail, controlEvents);
+                batch.push(shard);
             }
             this._shards.push(...batch);
             await Promise.all(batch.map(shard => shard.connect()));
@@ -125,12 +137,13 @@ export default class Gateway {
         signal.throwIfAborted();
     }
 
-    disconnect(): void {
-        this._controller.abort();
+    disconnect(reason?: unknown): void {
+        this._controller.abort(reason);
         this._dispatch.removeAllListeners();
         for (const shard of this._shards) shard.disconnect();
         this._shards.length = 0;
         this._totalShards = 0;
+        this._presence = undefined;
     }
 
     private async getGateway(): Promise<GET_GatewayBot> {

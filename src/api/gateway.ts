@@ -21,7 +21,7 @@ import type {
     MSG_Message,
     MSG_MessageCreateData, MSG_MessageDeleteBulkData, MSG_MessageDeleteData,
     MSG_MessageUpdateData, MSG_ModalComponent, MSG_PollVoteData, MSG_ReactionAddData, MSG_ReactionRemoveAllData,
-    MSG_ReactionRemoveData, MSG_ReactionRemoveEmojiData, MSG_SelectOption, MSG_TypingStartData
+    MSG_ReactionRemoveData, MSG_ReactionRemoveEmojiData, MSG_TypingStartData
 } from "../messages/types.js";
 import type { USR_Presence, USR_PresenceUpdatePayload, USR_User } from "../users/types.js";
 
@@ -197,6 +197,7 @@ export type GAT_AutocompleteInteractionData<R extends CMD_ApplicationCommandOpti
     "id": string,
     "name": string,
     "type": 1,
+    "guild_id"?: string,
     "options": GAT_AutocompleteInteractionDataOption<R extends "string" ? string : number, R>[]
 };
 
@@ -208,7 +209,7 @@ export type GAT_AutocompleteInteraction = GAT_InteractionBase & {
 export type GAT_MessageComponentInteractionData<T extends keyof GAT_MessageInteractableComponents = keyof GAT_MessageInteractableComponents> = {
     "custom_id": string;
     "component_type": typeof GAT_MessageComponentTypeMap[T],
-    "values"?: MSG_SelectOption[],
+    "values"?: string[],
     "resolved"?: GAT_ResolvedData
 };
 

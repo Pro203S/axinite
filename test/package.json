@@ -4,7 +4,8 @@
     "type": "module",
     "private": true,
     "scripts": {
-        "test": "bun ./src/index.ts"
+        "start": "bun ./src/index.ts",
+        "dev": "nodemon -w \"src\" -e ts -x \"bun run start\""
     },
     "devDependencies": {
         "@types/bun": "latest"
