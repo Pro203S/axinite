@@ -176,10 +176,10 @@ export default class Axinite {
         const scopes = new Set([undefined, ...this._commandHandlers.keys(), ...cachedGuildIds]);
 
         for (const guildId of scopes) {
-            const cacheKey = guildId === undefined ? "commands" : `command_${guildId}` as const;
+            const cacheKey = guildId === undefined ? `${appId}_commands` as const : `${appId}_commands_${guildId}` as const;
             const cache = await data.get(cacheKey);
             const guildCache: Record<string, string> = cache && typeof cache === "object" ? cache : {};
-            const previousCommandMap = cacheKey === "commands" ? cache : guildCache[appId];
+            const previousCommandMap = guildId === undefined ? cache : guildCache[appId] ?? (await data.get(`command_${guildId}`))?.[appId];
 
             const registered = this._commandHandlers.get(guildId)?.values() ?? [];
             const commands = Array.from(registered, ({ info }) => {
@@ -199,7 +199,7 @@ export default class Axinite {
             const response = await this._rest.put<unknown>(path, { body: commands });
             if (!Array.isArray(response)) throw new Error(`Discord did not return a command list for ${path}.`);
 
-            if (cacheKey === "commands") {
+            if (guildId === undefined) {
                 await data.set(cacheKey, commandMap);
             } else {
                 await data.set(cacheKey, { ...guildCache, [appId]: commandMap });
