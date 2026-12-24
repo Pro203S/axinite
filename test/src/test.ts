@@ -1,6 +1,8 @@
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import Axinite, { ApplicationCommandOption, ChatInputCommand, Component, Embed, EntryPointCommand, MessageContextMenuCommand, ModalComponent, UserContextMenuCommand } from "../../dist";
 import { config } from "./env";
+import { checkDeferredUpdate } from "./interactionTiming";
 
 const ephemeral = 1 << 6;
 const componentsV2 = 1 << 15;
@@ -24,13 +26,19 @@ const app = new Axinite(config);
 const responseButtons = new Component("action_row")
     .addComponent(new Component("button").style("primary").label("즉시 수정").customId("ax_update"))
     .addComponent(new Component("button").style("secondary").label("응답 지연 후 수정").customId("ax_deferred_update"))
+    .addComponent(new Component("button").style("secondary").label("3.5초 뒤 수정").customId("ax_deferred_update_late"))
     .addComponent(new Component("button").style("danger").label("이 테스트 메시지 삭제").customId("ax_delete"))
     .addComponent(new Component("button").style("link").label("Discord 문서").url("https://docs.discord.com/developers/components/reference"))
     .getJSON();
 
 app.registerCommand(new ChatInputCommand().name("ping").description("임베드 응답과 버튼 콜백을 테스트합니다."), async ({ callback }) => {
     const title = "Axinite 응답 테스트";
-    await callback.embeds(new Embed().title(title).description("버튼으로 이 응답을 수정하거나 삭제할 수 있습니다.").color("#f128ad"), { ...privateReply, "components": [responseButtons] });
+    await callback.embeds(
+        new Embed()
+            .title(title)
+            .description("버튼으로 이 응답을 수정하거나 삭제할 수 있습니다.")
+            .color("#f128ad"), { ...privateReply, "components": [responseButtons] }
+    );
 
     const original = await callback.original();
     strictEqual(original?.embeds?.[0]?.title, title);
@@ -40,9 +48,20 @@ app.registerComponent("button", "ax_update", async ({ callback }) => {
     await callback.raw("update_message", { "content": "즉시 수정 완료", "embeds": [], "components": [responseButtons] });
 });
 
-app.registerComponent("button", "ax_deferred_update", async ({ callback }) => {
-    await callback.raw("update_deferred_message", undefined);
+app.registerComponent("button", "ax_deferred_update", async ({ interaction, callback }) => {
+    await checkDeferredUpdate(interaction, () => callback.raw("update_deferred_message", undefined));
     const content = "응답 지연 후 수정 완료";
+    await callback.edit({ content, "embeds": [], "components": [responseButtons] });
+
+    const original = await callback.original();
+    strictEqual(original?.content, content);
+});
+
+app.registerComponent("button", "ax_deferred_update_late", async ({ interaction, callback }) => {
+    await checkDeferredUpdate(interaction, () => callback.raw("update_deferred_message", undefined), "delayed");
+    await sleep(3500);
+
+    const content = "3.5초 뒤 수정 완료";
     await callback.edit({ content, "embeds": [], "components": [responseButtons] });
 
     const original = await callback.original();
