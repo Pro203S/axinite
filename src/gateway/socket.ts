@@ -1,4 +1,4 @@
-import EventEmitter from "../lib/eventEmitter";
+import EventEmitter from "../lib/eventEmitter.js";
 
 type Events = {
     "open": [],

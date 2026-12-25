@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { GAT_AuthenticatePayload, GAT_ControlEvents, GAT_DispatchPayload, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway.js";
 import type EventEmitter from "../lib/eventEmitter.js";
-import ws from "./socket";
+import ws from "./socket.js";
 
 const fatalCloseCodes = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 const invalidSessionCloseCodes = new Set([1000, 1001, 4003, 4007, 4009]);

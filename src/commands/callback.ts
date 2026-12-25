@@ -1,16 +1,14 @@
-import { GAT_InteractionResponseTypeMap, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_ModalInteractionResponseData } from "../api/gateway";
-import type REST from "../api/REST";
+import { GAT_InteractionResponseTypeMap, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_ModalInteractionResponseData } from "../api/gateway.js";
+import { getRest } from "../api/REST.js";
 import { resolveComponent, type ComponentInput } from "../messages/builders/componentFields.js";
-import type Embed from "../messages/builders/embed";
-import type { MSG_CreateMessageBody } from "../messages/types";
-import type { CMD_ApplicationCommandOptionChoice } from "./types";
+import type Embed from "../messages/builders/embed.js";
+import type { MSG_CreateMessageBody } from "../messages/types.js";
+import type { CMD_ApplicationCommandOptionChoice } from "./types.js";
 
 export default class Callback {
-    constructor(
-        private rest: REST,
-        private id: string,
-        private token: string
-    ) { }
+    private readonly rest = getRest();
+
+    constructor(private id: string, private token: string) { }
 
     private async create<T extends keyof typeof GAT_InteractionResponseTypeMap>(type: T, data: GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[T]>) {
         await this.rest.post<GAT_InteractionCallbackResponse>(
@@ -83,11 +81,9 @@ export default class Callback {
 }
 
 export class AutocompleteCallback<T extends string | number = string | number> {
-    constructor(
-        private rest: REST,
-        private id: string,
-        private token: string
-    ) { }
+    private readonly rest = getRest();
+
+    constructor(private id: string, private token: string) { }
 
     private async create<T extends keyof typeof GAT_InteractionResponseTypeMap>(
         type: T,

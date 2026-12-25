@@ -1,7 +1,29 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const apiOrigin = "https://discord.com";
 const maxRateLimitRetries = 3;
+
+const restContext = new AsyncLocalStorage<REST>();
+let currentRest: REST | undefined;
+
+export function setRest(rest: REST): void {
+    currentRest = rest;
+}
+
+export function getRest(): REST {
+    const rest = getScopedRest() ?? currentRest;
+    if (!rest) throw new Error("Axinite has not been initialized.");
+    return rest;
+}
+
+export function getScopedRest(): REST | undefined {
+    return restContext.getStore();
+}
+
+export function runWithRest<T>(rest: REST, callback: () => T): T {
+    return restContext.run(rest, callback);
+}
 
 type FetchOptions = NonNullable<Parameters<typeof fetch>[1]>;
 type FetchBody = FetchOptions["body"];

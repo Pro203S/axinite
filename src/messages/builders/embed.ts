@@ -1,6 +1,6 @@
-import BitWise from "../../lib/bitwise";
-import { colorToNum, type Color } from "../../lib/color";
-import type { MSG_Embed } from "../types";
+import BitWise from "../../lib/bitwise.js";
+import { colorToNum, type Color } from "../../lib/color.js";
+import type { MSG_Embed } from "../types.js";
 
 const EmbedFlags = {
     "CONTAINS_EXPLICIT_CONTENT": 1 << 4,

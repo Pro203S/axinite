@@ -1,7 +1,7 @@
 import type { CNL_Channel, CNL_StageInstance, CNL_Thread, CNL_VoiceState } from "../channels/types.js";
 import type { USR_AvatarDecorationData, USR_Collectibles, USR_Presence, USR_User } from "../users/types.js";
 
-export type GLD_Guild = {
+export type GLD_Guild<WithCounts extends boolean = false> = {
     "id": string;
     "name": string;
     "icon": string | null;
@@ -21,7 +21,7 @@ export type GLD_Guild = {
     "explicit_content_filter": 0 | 1 | 2;
     "roles": GLD_Role[];
     "emojis": GLD_Emoji[];
-    "features": string[];
+    "features": GLD_Features[];
     "mfa_level": 0 | 1;
     "application_id": string | null;
     "system_channel_id": string | null;
@@ -38,14 +38,66 @@ export type GLD_Guild = {
     "public_updates_channel_id": string | null;
     "max_video_channel_users"?: number;
     "max_stage_video_channel_users"?: number;
-    "approximate_member_count"?: number;
-    "approximate_presence_count"?: number;
     "welcome_screen"?: GLD_WelcomeScreen;
     "nsfw_level": 0 | 1 | 2 | 3;
     "stickers"?: GLD_Sticker[];
     "premium_progress_bar_enabled": boolean;
     "safety_alerts_channel_id": string | null;
     "incidents_data": GLD_IncidentsData | null;
+} & (WithCounts extends true ? {
+    "approximate_member_count": number;
+    "approximate_presence_count": number;
+} : {
+    "approximate_member_count"?: number;
+    "approximate_presence_count"?: number;
+});
+
+export type GLD_Features = "ANIMATED_BANNER" |
+    "ANIMATED_ICON" |
+    "APPLICATION_COMMAND_PERMISSIONS_V2" |
+    "AUTO_MODERATION" |
+    "BANNER" |
+    "COMMUNITY" |
+    "CREATOR_MONETIZABLE_PROVISIONAL" |
+    "CREATOR_STORE_PAGE" |
+    "DEVELOPER_SUPPORT_SERVER" |
+    "DISCOVERABLE" |
+    "ENHANCED_ROLE_COLORS" |
+    "FEATURABLE" |
+    "GUILD_TAGS" |
+    "GUESTS_ENABLED" |
+    "INVITES_DISABLED" |
+    "INVITE_SPLASH" |
+    "MEMBER_VERIFICATION_GATE_ENABLED" |
+    "MORE_SOUNDBOARD" |
+    "MORE_STICKERS" |
+    "NEWS" |
+    "PARTNERED" |
+    "PREVIEW_ENABLED" |
+    "PRUNE_REQUIRES_ADMIN" |
+    "RAID_ALERTS_DISABLED" |
+    "ROLE_ICONS" |
+    "ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE" |
+    "ROLE_SUBSCRIPTIONS_ENABLED" |
+    "SOUNDBOARD" |
+    "TICKETED_EVENTS_ENABLED" |
+    "VANITY_URL" |
+    "VERIFIED" |
+    "VIP_REGIONS" |
+    "WELCOME_SCREEN_ENABLED";
+
+export type GLD_Preview = {
+    "id": string;
+    "name": string;
+    "icon"?: string;
+    "splash"?: string;
+    "discovery_splash"?: string;
+    "emojis": GLD_Emoji[],
+    "features": GLD_Features[],
+    "approximate_member_count": number;
+    "approximate_presence_count": number;
+    "description"?: string;
+    "stickers": GLD_Sticker[];
 };
 
 export type GLD_WelcomeScreen = {

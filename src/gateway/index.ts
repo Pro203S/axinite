@@ -1,12 +1,31 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type REST from "../api/REST.js";
+import { getRest, getScopedRest, runWithRest, type default as REST } from "../api/REST.js";
 import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_DispatchPayload, GAT_SendEvents, GET_GatewayBot } from "../api/gateway.js";
-import EventEmitter from "../lib/eventEmitter";
-import Shard from "./shard";
+import EventEmitter from "../lib/eventEmitter.js";
+import Shard from "./shard.js";
 
 const identifyInterval = 5_000;
+const gateways = new Map<REST, Gateway>();
+
+export function setGateway(gateway: Gateway): void {
+    gateway.signal.throwIfAborted();
+    const rest = getRest();
+    gateways.delete(rest);
+    gateways.set(rest, gateway);
+    gateway.signal.addEventListener("abort", () => {
+        if (gateways.get(rest) === gateway) gateways.delete(rest);
+    }, { once: true });
+}
+
+export function getGateway(): Gateway {
+    const rest = getScopedRest();
+    const gateway = rest ? gateways.get(rest) : Array.from(gateways.values()).at(-1);
+    if (!gateway || gateway.signal.aborted) throw new Error("Gateway is not connected.");
+    return gateway;
+}
 
 export default class Gateway {
+    private readonly _rest = getRest();
     private readonly _controller = new AbortController();
     private readonly _dispatch = new EventEmitter<GAT_DispatchEvents>();
     private readonly _shards: Shard[] = [];
@@ -17,7 +36,7 @@ export default class Gateway {
     private _resetAt = 0;
     private _refresh?: Promise<GET_GatewayBot | void>;
 
-    constructor(private readonly _rest: REST, private readonly _intents: number, private readonly _identifyBuckets: Map<number, Promise<number>>, private readonly _shardCount: number | "auto" = "auto", private readonly _version = 10) { }
+    constructor(private readonly _intents: number, private readonly _identifyBuckets: Map<number, Promise<number>>, private readonly _shardCount: number | "auto" = "auto", private readonly _version = 10) { }
 
     get signal(): AbortSignal {
         return this._controller.signal;
@@ -104,7 +123,7 @@ export default class Gateway {
             throw new RangeError("Discord shard count must be a positive integer or 'auto'.");
         }
 
-        const { url, shards, session_start_limit: limits } = await this.getGateway();
+        const { url, shards, session_start_limit: limits } = await this.fetchGatewayInfo();
         const count = this._shardCount === "auto" ? shards : this._shardCount;
         if (count > this._remainingStarts) {
             throw new Error(`Discord Gateway requires ${count} session starts, but only ${this._remainingStarts} remain. The limit resets in ${limits.reset_after} ms.`);
@@ -113,12 +132,12 @@ export default class Gateway {
         const signal = this._controller.signal;
         signal.throwIfAborted();
         this._totalShards = count;
-        const dispatch = (event: GAT_DispatchPayload) => {
+        const dispatch = (event: GAT_DispatchPayload) => runWithRest(this._rest, () => {
             // The Dispatch payload pairs the event name with its data.
             const args = [event.d] as GAT_DispatchEvents[typeof event.t];
             this._dispatch.emit(event.t, ...args);
             dispatchEvents?.emit(event.t, ...args);
-        };
+        });
         const fail = (error: unknown) => this.disconnect(error);
         for (let firstId = 0; firstId < count; firstId += limits.max_concurrency) {
             signal.throwIfAborted();
@@ -146,7 +165,7 @@ export default class Gateway {
         this._presence = undefined;
     }
 
-    private async getGateway(): Promise<GET_GatewayBot> {
+    private async fetchGatewayInfo(): Promise<GET_GatewayBot> {
         const signal = this._controller.signal;
         const gateway = await this._rest.get<GET_GatewayBot>("/gateway/bot", { doNotCache: true, signal });
         signal.throwIfAborted();
@@ -190,7 +209,7 @@ export default class Gateway {
                 continue;
             }
 
-            this._refresh ??= this.getGateway().catch(() => {
+            this._refresh ??= this.fetchGatewayInfo().catch(() => {
                 signal.throwIfAborted();
                 this._resetAt = performance.now() + identifyInterval;
             }).finally(() => { this._refresh = undefined; });

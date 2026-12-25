@@ -1,4 +1,4 @@
-import { hash } from "../lib/hash";
+import { hash } from "../lib/hash.js";
 import type { CMD_ApplicationCommandType, CMD_CreateGlobalApplicationCommandBody } from "./types.js";
 
 export function getCommandKey(name: string, type: CMD_ApplicationCommandType = 1): string {

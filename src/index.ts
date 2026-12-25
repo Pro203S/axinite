@@ -25,6 +25,7 @@ export { default as ApplicationCommandOption } from './commands/option.js';
 export { default as Component } from './messages/builders/component.js';
 export { default as ModalComponent } from './messages/builders/modalComponent.js';
 export { default as Embed } from './messages/builders/embed.js';
+export { default as Guilds } from './guilds/guilds.js';
 export { GatewayIntentBits, GatewayAllIntents } from './gateway/intent.js';
 export { PermissionBits, AllPermissions } from './commands/permissions.js';
 export { default as BitWise } from './lib/bitwise.js';

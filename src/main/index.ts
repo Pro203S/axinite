@@ -1,11 +1,12 @@
 import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageComponentInteraction, type GAT_MessageInteractableComponents, type GAT_MessageInteractionResponse, type GAT_ReadyData } from "../api/gateway.js";
-import REST from "../api/REST.js";
+import REST, { getRest, runWithRest, setRest } from "../api/REST.js";
 import Interaction, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
 import type { CMD_ApplicationCommand, CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback, CMD_ModalHandler } from "../commands/types.js";
-import Gateway from "../gateway/index.js";
+import Gateway, { getGateway, setGateway } from "../gateway/index.js";
 import { GatewayIntentBits } from "../gateway/intent.js";
 import BitWise from "../lib/bitwise.js";
+import { setCacheTime } from "../lib/cache.js";
 import data from "../lib/data.js";
 import EventEmitter from "../lib/eventEmitter.js";
 import type { USR_PresenceUpdateData } from "../users/types.js";
@@ -19,6 +20,7 @@ export type AxiniteConfig = {
     "appId": string;
     "intents"?: (keyof typeof GatewayIntentBits)[] | number;
     "shardCount"?: number | "auto";
+    "cacheTime"?: number;
 };
 
 type RegisteredCommand = { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> };
@@ -38,13 +40,15 @@ export default class Axinite {
     });
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
 
-    private _rest!: REST;
+    private readonly _rest: REST;
 
     constructor(private config: AxiniteConfig) {
         this._rest = new REST(config.token, config.appId, config.tokenType, config.apiVersion);
+        setRest(this._rest);
+        setCacheTime(config.cacheTime);
 
-        this._dispatchEventEmitter.addListener("INTERACTION_CREATE", async interaction => {
-            const interactionREST = new Interaction(this._rest, interaction.id, interaction.token);
+        this._dispatchEventEmitter.addListener("INTERACTION_CREATE", interaction => runWithRest(this._rest, async () => {
+            const interactionREST = new Interaction(interaction.id, interaction.token);
 
             // APPLICATION_COMMAND
             if (interaction.type === 2) {
@@ -69,7 +73,7 @@ export default class Axinite {
                 const handler = this._autocompleteHandlers.get(guildId)?.get(name);
                 if (!handler) return;
 
-                return handler({ interaction, callback: new AutocompleteCallback(this._rest, interaction.id, interaction.token) });
+                return handler({ interaction, callback: new AutocompleteCallback(interaction.id, interaction.token) });
             }
 
             // handle modal submit
@@ -79,7 +83,7 @@ export default class Axinite {
 
                 return handler({ interaction, callback: interactionREST });
             }
-        });
+        }));
     }
 
     registerCommand<T extends CMD_CommandCreators>(info: T, handler: CMD_HandlerCallback<T>): Axinite {
@@ -121,20 +125,19 @@ export default class Axinite {
     }
 
     registerEvent<K extends keyof GAT_DispatchEvents>(eventName: K, handler: (...args: GAT_DispatchEvents[K]) => void): Axinite {
-        this._dispatchEventEmitter.addListener(eventName, handler);
+        this._dispatchEventEmitter.addListener(eventName, (...args) => runWithRest(this._rest, () => handler(...args)));
 
         return this;
     }
 
     registerGatewayEvent<K extends keyof GAT_ControlEvents>(eventName: K, handler: (...args: GAT_ControlEvents[K]) => void): Axinite {
-        this._eventEmitter.addListener(eventName, handler);
+        this._eventEmitter.addListener(eventName, (...args) => runWithRest(this._rest, () => handler(...args)));
 
         return this;
     }
 
     setPresence(data: USR_PresenceUpdateData): void {
-        const gateway = this._login?.gateway;
-        if (!gateway) throw new Error("Gateway is not connected.");
+        const gateway = runWithRest(this._rest, getGateway);
 
         const { status, since = status === "idle" ? Date.now() : null, afk, activities } = data;
         gateway.send({
@@ -149,6 +152,17 @@ export default class Axinite {
     }
 
     async login(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {
+        return runWithRest(this._rest, () => this.startLogin(handler));
+    }
+
+    async logout(): Promise<void> {
+        const reason = new DOMException("Discord login was cancelled.", "AbortError");
+        this._loginController.abort(reason);
+        this._loginController = new AbortController();
+        this._login?.gateway.disconnect(reason);
+    }
+
+    private async startLogin(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {
         const signal = this._loginController.signal;
         // Command syncs share the same cache file.
         const sync = commandSync.then(() => {
@@ -171,7 +185,8 @@ export default class Axinite {
         if (!this._login) {
             const { apiVersion, intents = 0, shardCount } = this.config;
             const intentBits = typeof intents === "number" ? intents : BitWise.combine(intents.map(intent => GatewayIntentBits[intent]));
-            const gateway = new Gateway(this._rest, intentBits, this._identifyBuckets, shardCount, apiVersion);
+            const gateway = new Gateway(intentBits, this._identifyBuckets, shardCount, apiVersion);
+            setGateway(gateway);
 
             const firstReady = gateway.waitFor("READY");
             const started = gateway.connect(this._dispatchEventEmitter, this._eventEmitter);
@@ -194,14 +209,8 @@ export default class Axinite {
         await handler(context);
     }
 
-    async logout(): Promise<void> {
-        const reason = new DOMException("Discord login was cancelled.", "AbortError");
-        this._loginController.abort(reason);
-        this._loginController = new AbortController();
-        this._login?.gateway.disconnect(reason);
-    }
-
     private async syncCommands(): Promise<void> {
+        const rest = getRest();
         const { appId } = this.config;
         const cachedGuildIds = await data.getCommandGuildIds(appId);
         const scopes = new Set([undefined, ...this._commandHandlers.keys(), ...cachedGuildIds]);
@@ -228,19 +237,19 @@ export default class Axinite {
             const scopePath = guildId === undefined ? "" : `/guilds/${guildId}`;
             const path = `/applications/${appId}${scopePath}/commands`;
             if (guildId === undefined) {
-                const existing = await this._rest.get<Pick<CMD_ApplicationCommand, "id" | "name" | "type">[]>(path, { doNotCache: true });
+                const existing = await rest.get<Pick<CMD_ApplicationCommand, "id" | "name" | "type">[]>(path, { doNotCache: true });
                 if (!Array.isArray(existing)) throw new Error(`Discord did not return a command list for ${path}.`);
 
                 const entryPoint = existing.find(command => command.type === 4 && !commands.some(next => next.type === 4 && next.name === command.name));
                 if (entryPoint) {
                     // Force another sync if the deletion succeeds but the overwrite fails.
                     await data.set(cacheKey, "");
-                    const deleted = await this._rest.delete<unknown>(`${path}/${entryPoint.id}`);
+                    const deleted = await rest.delete<unknown>(`${path}/${entryPoint.id}`);
                     if (deleted !== undefined) throw new Error(`Discord did not confirm deletion of Entry Point command ${entryPoint.id}.`);
                 }
             }
 
-            const response = await this._rest.put<unknown>(path, { body: commands });
+            const response = await rest.put<unknown>(path, { body: commands });
             if (!Array.isArray(response)) throw new Error(`Discord did not return a command list for ${path}.`);
 
             if (guildId === undefined) {
