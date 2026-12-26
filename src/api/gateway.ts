@@ -155,7 +155,7 @@ export type GAT_InteractionBase = {
     "locale": string;
     "guild_locale"?: string;
     "entitlements": GAT_Entitlement[],
-    "authorizing_integration_owners": Record<"0" | "1", string>,
+    "authorizing_integration_owners": Partial<Record<"0" | "1", string>>,
     "context"?: 0 | 1 | 2; // GUILD, BOT_DM, PRIVATE_CHANNEL
     "attachment_size_limit": number;
 };
@@ -163,7 +163,7 @@ export type GAT_InteractionBase = {
 
 export type GAT_ResolvedData = Partial<{
     "users": Record<string, USR_User>;
-    "members": Record<string, GLD_Member>;
+    "members": Record<string, Omit<GLD_Member, "user" | "deaf" | "mute">>;
     "roles": Record<string, GLD_Role>;
     "channels": Record<string, CNL_Channel>;
     "messages": Record<string, MSG_Message>;

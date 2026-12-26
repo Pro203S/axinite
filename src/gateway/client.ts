@@ -1,5 +1,5 @@
 import { getGateway } from "./index.js";
-import type { GAT_DispatchEvents, GAT_SendEvents } from "../api/gateway.js";
+import type { GAT_DispatchEvents, GAT_RateLimitedData, GAT_SendEvents } from "../api/gateway.js";
 import type { GLD_MembersChunkData, GLD_SoundboardSound } from "../guilds/types.js";
 import type { USR_PresenceUpdateData } from "../main/index.js";
 import type { CNL_ChannelInfoData, CNL_ChannelInfoField } from "../channels/types.js";
@@ -21,10 +21,12 @@ function requestDispatch<Event extends keyof GAT_DispatchEvents, Result>(gateway
     return new Promise((resolve, reject) => {
         const signal = gateway.signal;
         signal.throwIfAborted();
+        const memberRequest = payload.op === 8 ? payload.d : undefined;
         const cleanup = () => {
             clearTimeout(timer);
             signal.removeEventListener("abort", onAbort);
             gateway.offDispatch(event, onDispatch);
+            if (memberRequest) gateway.offDispatch("RATE_LIMITED", onRateLimited);
         };
         const fail = (error: unknown) => {
             cleanup();
@@ -41,10 +43,16 @@ function requestDispatch<Event extends keyof GAT_DispatchEvents, Result>(gateway
             }
         };
         const onAbort = () => fail(signal.reason);
+        const onRateLimited = ({ opcode, retry_after, meta }: GAT_RateLimitedData) => {
+            if (!memberRequest || opcode !== 8 || meta.guild_id !== memberRequest.guild_id) return;
+            if (meta.nonce !== undefined ? meta.nonce !== memberRequest.nonce : memberRequest.query !== "" || memberRequest.limit !== 0) return;
+            fail(new Error(`Discord Gateway member request for guild ${meta.guild_id} was rate limited. Retry after ${retry_after} seconds.`));
+        };
         const timer = setTimeout(() => fail(new Error(timeoutMessage)), gatewayRequestTimeout).unref();
 
         signal.addEventListener("abort", onAbort, { once: true });
         gateway.onDispatch(event, onDispatch);
+        if (memberRequest) gateway.onDispatch("RATE_LIMITED", onRateLimited);
         try {
             gateway.send(payload);
         } catch (error) {

@@ -3,9 +3,23 @@ import { getRest, getScopedRest, runWithRest, type default as REST } from "../ap
 import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_DispatchPayload, GAT_SendEvents, GET_GatewayBot } from "../api/gateway.js";
 import EventEmitter from "../lib/eventEmitter.js";
 import Shard from "./shard.js";
+import { encodeGatewayPayload } from "./socket.js";
 
 const identifyInterval = 5_000;
+const guildMembersInterval = 30_000;
 const gateways = new Map<REST, Gateway>();
+const queuedGuildMemberRequests = new Set<string>();
+const guildMemberCooldowns = new Map<string, { retryAt: number; timer: NodeJS.Timeout }>();
+
+function setGuildMemberCooldown(key: string, delay: number): void {
+    const retryAt = performance.now() + delay;
+    const current = guildMemberCooldowns.get(key);
+    if (current && current.retryAt >= retryAt) return;
+
+    clearTimeout(current?.timer);
+    const timer = setTimeout(() => guildMemberCooldowns.delete(key), Math.ceil(delay)).unref();
+    guildMemberCooldowns.set(key, { retryAt, timer });
+}
 
 export function setGateway(gateway: Gateway): void {
     gateway.signal.throwIfAborted();
@@ -30,7 +44,7 @@ export default class Gateway {
     private readonly _dispatch = new EventEmitter<GAT_DispatchEvents>();
     private readonly _shards: Shard[] = [];
     private readonly _pendingIdentifies = new Set<Promise<boolean>>();
-    private _presence?: Extract<GAT_SendEvents, { op: 3 }>;
+    private _presence?: string;
     private _totalShards = 0;
     private _remainingStarts = 0;
     private _resetAt = 0;
@@ -56,8 +70,8 @@ export default class Gateway {
             throw new Error("Discord Gateway manages Identify and Resume during connection setup.");
         }
         if (op === 3) {
-            this._presence = data;
-            for (const shard of this._shards) shard.send(data);
+            this._presence = encodeGatewayPayload(data);
+            for (const shard of this._shards) shard.send(this._presence);
             return;
         }
         if (this._totalShards === 0) return;
@@ -66,20 +80,43 @@ export default class Gateway {
         const shardId = (guildId: string) => Number((BigInt(guildId) >> 22n) % count);
         switch (op) {
             case 4:
-                this._shards[shardId(d.guild_id)]?.send({ ...data, d: { ...d, channel_id: d.channel_id ?? null } });
+                this._shards[shardId(d.guild_id)]?.send(encodeGatewayPayload({ ...data, d: { ...d, channel_id: d.channel_id ?? null } }));
                 break;
-            case 8:
-                this._shards[shardId(d.guild_id)]?.send(data);
-                break;
-            case 31:
-                for (const [id, guildIds] of Map.groupBy(d.guild_ids, shardId)) {
-                    this._shards[id]?.send({ ...data, d: { ...d, guild_ids: guildIds } });
+            case 8: {
+                const shard = this._shards[shardId(d.guild_id)];
+                if (!shard) break;
+                const payload = encodeGatewayPayload(data);
+                if (d.query === "" && d.limit === 0 && d.user_ids === undefined) {
+                    this.sendFullGuildMemberRequest(shard, d.guild_id, payload);
+                } else {
+                    shard.send(payload);
                 }
                 break;
+            }
+            case 31: {
+                const grouped = Map.groupBy(d.guild_ids, shardId);
+                const payloads = Array.from(grouped, ([id, guildIds]) => ({ id, payload: encodeGatewayPayload({ ...data, d: { ...d, guild_ids: guildIds } }) }));
+                for (const { id, payload } of payloads) this._shards[id]?.send(payload);
+                break;
+            }
             case 43:
-                this._shards[shardId(d.guild_id)]?.send({ ...data, d: { guild_id: d.guild_id, fields: d.fields } });
+                this._shards[shardId(d.guild_id)]?.send(encodeGatewayPayload({ ...data, d: { guild_id: d.guild_id, fields: d.fields } }));
                 break;
         }
+    }
+
+    private sendFullGuildMemberRequest(shard: Shard, guildId: string, payload: string): void {
+        const key = `${this._rest.applicationId}:${guildId}`;
+        if (queuedGuildMemberRequests.has(key)) throw new Error(`A full Discord Gateway member request for guild ${guildId} is already queued.`);
+
+        const remaining = (guildMemberCooldowns.get(key)?.retryAt ?? 0) - performance.now();
+        if (remaining > 0) throw new Error(`Discord Gateway full member request for guild ${guildId} is rate limited. Retry after ${Math.ceil(remaining / 1000)} seconds.`);
+
+        queuedGuildMemberRequests.add(key);
+        shard.send(payload, sent => {
+            queuedGuildMemberRequests.delete(key);
+            if (sent) setGuildMemberCooldown(key, guildMembersInterval);
+        });
     }
 
     async waitFor<K extends keyof GAT_DispatchEvents>(eventName: K, timeout?: number): Promise<GAT_DispatchEvents[K][0]> {
@@ -131,6 +168,10 @@ export default class Gateway {
         signal.throwIfAborted();
         this._totalShards = count;
         const dispatch = (event: GAT_DispatchPayload) => runWithRest(this._rest, () => {
+            if (event.t === "RATE_LIMITED" && event.d.opcode === 8) {
+                const delay = event.d.retry_after * 1000;
+                if (delay > 0 && delay <= 2_147_483_647) setGuildMemberCooldown(`${this._rest.applicationId}:${event.d.meta.guild_id}`, delay);
+            }
             // The Dispatch payload pairs the event name with its data.
             const args = [event.d] as GAT_DispatchEvents[typeof event.t];
             this._dispatch.emit(event.t, ...args);

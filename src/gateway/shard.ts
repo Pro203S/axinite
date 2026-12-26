@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { GAT_AuthenticatePayload, GAT_ControlEvents, GAT_DispatchPayload, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway.js";
 import type EventEmitter from "../lib/eventEmitter.js";
-import ws from "./socket.js";
+import ws, { encodeGatewayPayload } from "./socket.js";
 
 const fatalCloseCodes = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 const invalidSessionCloseCodes = new Set([1000, 1001, 4003, 4007, 4009]);
@@ -11,7 +11,8 @@ const sendLimit = 120;
 
 type ShardInfo = [id: number, count: number];
 type Identify = (open: () => Promise<boolean>) => Promise<boolean>;
-type OutboundPayload = { op: number; d: unknown };
+type OutboundPayload = { data: string; onDone?: (sent: boolean) => void };
+type ConnectionClose = { code: number; reason: string; reconnectImmediately?: boolean };
 
 function nextSendAt(sentAt: number[], limit: number, now: number): number {
     while (sentAt[0] !== undefined && sentAt[0] + sendWindow <= now) sentAt.shift();
@@ -58,8 +59,9 @@ export default class Shard {
         this._closeSocket?.(1000, "Logged out");
     }
 
-    send(data: OutboundPayload): void {
-        this._send?.(data);
+    send(data: string, onDone?: (sent: boolean) => void): void {
+        if (this._send) this._send({ data, onDone });
+        else onDone?.(false);
     }
 
     private async run(onAuthSent: () => void): Promise<void> {
@@ -75,7 +77,7 @@ export default class Shard {
 
         for (;;) {
             this._signal.throwIfAborted();
-            const closed = Promise.withResolvers<{ code: number; reason: string }>();
+            const closed = Promise.withResolvers<ConnectionClose>();
             const { _session: session, _sequence: sequence } = this;
             const canResume = session !== undefined && sequence !== null;
             const sent = canResume
@@ -83,17 +85,18 @@ export default class Shard {
                 : await this._identify(() => this.open(this._url, identify, closed.resolve));
             if (sent) onAuthSent();
 
-            const { code, reason } = await closed.promise;
+            const { code, reason, reconnectImmediately } = await closed.promise;
             this._signal.throwIfAborted();
             if (fatalCloseCodes.has(code)) throw new Error(`Discord Gateway shard ${this._shard[0]} closed with code ${code}${reason ? ` (${reason})` : ""}.`);
-            if (invalidSessionCloseCodes.has(code) || (canResume && !sent)) this.clearSession();
+            if (invalidSessionCloseCodes.has(code) || (canResume && !sent && !reconnectImmediately)) this.clearSession();
 
-            await sleep(1_000 + Math.random() * 4_000, undefined, { signal: this._signal });
+            if (!reconnectImmediately) await sleep(1_000 + Math.random() * 4_000, undefined, { signal: this._signal });
         }
     }
 
-    private async open(baseUrl: string, authentication: GAT_AuthenticatePayload, onClose: (event: { code: number; reason: string }) => void): Promise<boolean> {
+    private async open(baseUrl: string, authentication: GAT_AuthenticatePayload, onClose: (event: ConnectionClose) => void): Promise<boolean> {
         this._signal.throwIfAborted();
+        const authPayload = encodeGatewayPayload(authentication);
         const url = new URL(baseUrl);
         url.searchParams.set("v", String(this._version));
         url.searchParams.set("encoding", "json");
@@ -109,20 +112,21 @@ export default class Shard {
         let awaitingHeartbeatAck = false;
         let helloReceived = false;
 
-        const close = (code: number, reason: string, remote = false) => {
+        const close = (code: number, reason: string, { remote, reconnectImmediately }: { remote?: boolean; reconnectImmediately?: boolean } = {}) => {
             if (this._closeSocket !== close) return;
             this._closeSocket = undefined;
             this._send = undefined;
             clearTimeout(helloTimer);
             clearTimeout(heartbeatTimer);
             clearTimeout(sendTimer);
+            for (const data of pending) data.onDone?.(false);
             pending.length = 0;
             if (!remote) socket.disconnect(code);
             authSent.resolve(false);
-            onClose({ code, reason });
+            onClose({ code, reason, reconnectImmediately });
         };
 
-        const send = (data: OutboundPayload, now = performance.now()): boolean => {
+        const send = (data: string, now = performance.now()): boolean => {
             if (nextSendAt(sentAt, sendLimit, now) > now || !socket.send(data)) return false;
             sentAt.push(now);
             return true;
@@ -138,9 +142,10 @@ export default class Shard {
                     sendTimer = setTimeout(flush, Math.ceil(readyAt - now));
                     break;
                 }
-                if (!send(data, now)) break;
+                if (!send(data.data, now)) break;
                 regularSentAt.push(now);
                 sent++;
+                data.onDone?.(true);
             }
             pending.splice(0, sent);
         };
@@ -151,7 +156,7 @@ export default class Shard {
         };
 
         const sendHeartbeat = (): boolean => {
-            awaitingHeartbeatAck = send({ op: 1, d: this._sequence });
+            awaitingHeartbeatAck = send(encodeGatewayPayload({ op: 1, d: this._sequence }));
             if (!awaitingHeartbeatAck) close(4000, "Could not send Gateway heartbeat");
             return awaitingHeartbeatAck;
         };
@@ -166,7 +171,7 @@ export default class Shard {
 
         const helloTimer = setTimeout(() => close(4000, "Gateway did not send Hello"), helloTimeout);
         this._closeSocket = close;
-        socket.on("close", (code, reason) => close(code, reason, true));
+        socket.on("close", (code, reason) => close(code, reason, { remote: true }));
         socket.on("payload", raw => {
             if (this._closeSocket !== close) return;
             let payload: GAT_ReceiveEvents;
@@ -189,7 +194,7 @@ export default class Shard {
                     this._controlEvents?.emit("HEARTBEAT", null);
                     break;
                 case 7:
-                    close(4000, "Reconnect requested");
+                    close(4000, "Reconnect requested", { reconnectImmediately: true });
                     this._controlEvents?.emit("RECONNECT", null);
                     break;
                 case 9:
@@ -200,7 +205,7 @@ export default class Shard {
                 case 10: {
                     if (helloReceived) return;
                     const interval = payload.d?.heartbeat_interval;
-                    if (!Number.isFinite(interval) || interval <= 0 || !send(authentication)) {
+                    if (!Number.isFinite(interval) || interval <= 0 || !send(authPayload)) {
                         close(4000, "Gateway handshake failed");
                         return;
                     }

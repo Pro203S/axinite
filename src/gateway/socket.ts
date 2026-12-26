@@ -1,4 +1,15 @@
+import { Buffer } from "node:buffer";
 import EventEmitter from "../lib/eventEmitter.js";
+
+const maxPayloadBytes = 4096;
+
+export function encodeGatewayPayload(data: { op: number; d: unknown }): string {
+    const payload = JSON.stringify(data);
+    if (Buffer.byteLength(payload, "utf8") > maxPayloadBytes) {
+        throw new RangeError(`Discord Gateway opcode ${data.op} exceeds the ${maxPayloadBytes}-byte payload limit.`);
+    }
+    return payload;
+}
 
 type Events = {
     "open": [],
@@ -31,9 +42,9 @@ export default class ws {
         this._ws = undefined;
     }
 
-    send(data: unknown): boolean {
+    send(payload: string): boolean {
         if (this._ws?.readyState !== WebSocket.OPEN) return false;
-        this._ws.send(JSON.stringify(data));
+        this._ws.send(payload);
         return true;
     }
 }

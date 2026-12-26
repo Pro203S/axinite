@@ -87,7 +87,7 @@ export default class Callback {
     }
 
     async original() {
-        return await this.rest.get(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`);
+        return await this.rest.get(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`, { doNotCache: true });
     }
 
     async edit(data: MSG_CreateMessageBody) {
