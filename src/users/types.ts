@@ -1,3 +1,5 @@
+import type { OptionalBy } from "../types.js";
+
 export type USR_User = {
     "id": string;
     "username": string;
@@ -46,9 +48,11 @@ export type USR_Presence = {
     "client_status": Partial<Record<"desktop" | "mobile" | "web" | "vr", Exclude<USR_PresenceStatus, "offline">>>;
 };
 
+export type USR_PresenceUpdateActivity = OptionalBy<USR_Activity, "created_at">;
+
 export type USR_PresenceUpdateData = {
     "since"?: number | null,
-    "activities": (Omit<USR_Activity, "created_at"> & { "created_at"?: number })[],
+    "activities": USR_PresenceUpdateActivity[],
     "status": USR_PresenceStatus,
     "afk": boolean
 };
@@ -58,9 +62,20 @@ export type USR_PresenceUpdatePayload = Omit<USR_PresenceUpdateData, "since" | "
     "activities": Pick<USR_Activity, "name" | "type" | "url" | "state">[];
 };
 
+export const USR_ActivityType = {
+    "PLAYING": 0,
+    "STREAMING": 1,
+    "LISTENING": 2,
+    "WATCHING": 3,
+    "CUSTOM": 4,
+    "COMPETING": 5
+} as const;
+
+export type USR_ActivityTypeType = (typeof USR_ActivityType)[keyof typeof USR_ActivityType];
+
 export type USR_Activity = {
     "name": string;
-    "type": 0 | 1 | 2 | 3 | 4 | 5;
+    "type": USR_ActivityTypeType;
     "url"?: string | null;
     "created_at": number;
     "timestamps"?: { "start"?: number; "end"?: number };

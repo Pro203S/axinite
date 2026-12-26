@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
+import AxiniteError from "../errors/AxiniteError.js";
+import AxiniteRESTError from "../errors/AxiniteRESTError.js";
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 
 const apiOrigin = "https://discord.com";
 const maxRateLimitRetries = 3;
@@ -13,7 +16,7 @@ export function setRest(rest: REST): void {
 
 export function getRest(): REST {
     const rest = getScopedRest() ?? currentRest;
-    if (!rest) throw new Error("Axinite has not been initialized.");
+    if (!rest) throw new AxiniteError("Axinite has not been initialized.");
     return rest;
 }
 
@@ -114,7 +117,7 @@ export default class REST {
         tokenType?: string | null,
         private readonly version?: number
     ) {
-        if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) throw new RangeError("Discord API version must be a positive integer.");
+        if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) throw new AxiniteTypeError("Discord API version must be a positive integer.");
 
         this.authorization = `${tokenType ?? "Bot"} ${token}`;
     }
@@ -140,19 +143,26 @@ export default class REST {
     }
 
     private async request<T>(method: "GET" | "DELETE" | "PUT" | "POST" | "PATCH", path: string, options: RESTOptions = {}): Promise<T> {
-        if (!path.startsWith("/")) throw new TypeError("Discord REST paths must start with a slash.");
+        if (typeof path !== "string" || !path.startsWith("/")) throw new AxiniteTypeError("Discord REST paths must start with a slash.");
 
         const apiPath = this.version === undefined ? "/api/v10" : `/api/v${this.version}`;
         const url = new URL(`${apiOrigin}${apiPath}${path}`);
-        if (!url.pathname.startsWith(`${apiPath}/`)) throw new TypeError("Discord REST paths must stay under the API base path.");
+        if (!url.pathname.startsWith(`${apiPath}/`)) throw new AxiniteTypeError("Discord REST paths must stay under the API base path.");
 
         const { doNotCache, body, headers: requestHeaders, signal, cache, ...fetchOptions } = options;
         signal?.throwIfAborted();
 
-        const headers = new Headers(requestHeaders);
-        headers.set("authorization", this.authorization);
+        let headers: Headers;
+        let requestBody: FetchBody;
+        try {
+            headers = new Headers(requestHeaders);
+            headers.set("authorization", this.authorization);
+            requestBody = prepareBody(body, headers);
+        } catch (cause) {
+            if (cause instanceof AxiniteError) throw cause;
+            throw new AxiniteTypeError("Invalid Discord REST request headers or body.", { cause });
+        }
 
-        const requestBody = prepareBody(body, headers);
         const canCache = !doNotCache && method === "GET" && body == null && cache !== "no-store" && cache !== "only-if-cached" && Object.values(fetchOptions).every(value => value === undefined);
         const cacheKey = canCache ? JSON.stringify([this.version, path, [...headers].sort(([a], [b]) => a.localeCompare(b))]) : undefined;
         const revision = cacheRevision;
@@ -166,33 +176,40 @@ export default class REST {
         const canRetry = !isStreamingBody(requestBody);
 
         for (let retries = 0; ; retries++) {
-            const response = await fetch(url.href, init);
-            const status = response.status;
-            if (Math.floor(status / 100) !== 2 && status !== 429) {
-                const json = await response.json() as { "code": number, "message": string };
+            let response: Response | undefined;
+            try {
+                response = await fetch(url.href, init);
+                const { status, statusText } = response;
+                if (status === 429 && canRetry && retries < maxRateLimitRetries) {
+                    const delay = await getRetryDelay(response);
 
-                throw new Error(`Discord REST Error: ${status} ${method} ${path}\n${JSON.stringify(json, null, 4)}`);
-            }
-
-            if (status === 429 && canRetry && retries < maxRateLimitRetries) {
-                const delay = await getRetryDelay(response);
-
-                if (delay !== undefined && delay <= 2_147_483_647) {
-                    void response.body?.cancel().catch(() => {});
-                    await sleep(Math.ceil(delay) + 1000, undefined, { signal: signal ?? undefined });
-                    continue;
+                    if (delay !== undefined && delay <= 2_147_483_647) {
+                        void response.body?.cancel().catch(() => {});
+                        await sleep(Math.ceil(delay) + 1000, undefined, { signal: signal ?? undefined });
+                        continue;
+                    }
                 }
+
+                if (!response.ok) {
+                    const body: unknown = await response.json().catch(() => ({ message: statusText || "Discord returned an unreadable error response." }));
+                    throw new AxiniteRESTError(body, status);
+                }
+
+                if (status === 204) return undefined as T;
+
+                const data = await response.json() as T;
+
+                if (cacheKey !== undefined && revision === cacheRevision && !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get("cache-control") ?? "")) {
+                    responseCache.set(cacheKey, { route: path, data: structuredClone(data) });
+                }
+
+                return data;
+            } catch (cause) {
+                signal?.throwIfAborted();
+                if (cause instanceof AxiniteError) throw cause;
+                const message = response?.ok ? "Discord returned an unreadable REST response." : "Discord REST request failed.";
+                throw new AxiniteRESTError({ message }, response?.status, cause);
             }
-
-            if (status === 204) return undefined as T;
-
-            const data = await response.json() as T;
-
-            if (cacheKey !== undefined && revision === cacheRevision && response.ok && !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get("cache-control") ?? "")) {
-                responseCache.set(cacheKey, { route: path, data: structuredClone(data) });
-            }
-
-            return data;
         }
     }
 }

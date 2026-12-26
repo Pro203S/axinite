@@ -27,6 +27,10 @@ export { default as ModalComponent } from './messages/builders/modalComponent.js
 export { default as Embed } from './messages/builders/embed.js';
 export { default as Guilds } from './guilds/guilds.js';
 export { default as Client } from './gateway/client.js';
+export { default as AxiniteError } from './errors/AxiniteError.js';
+export { default as AxiniteTypeError } from './errors/AxiniteTypeError.js';
+export { default as AxiniteRESTError } from './errors/AxiniteRESTError.js';
+export { default as AxiniteGatewayError } from './errors/AxiniteGatewayError.js';
 export { GatewayIntentBits, GatewayAllIntents } from './gateway/intent.js';
 export { PermissionBits, AllPermissions } from './commands/permissions.js';
 export { default as BitWise } from './lib/bitwise.js';

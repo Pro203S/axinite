@@ -1,3 +1,4 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import type { CNL_ChannelType } from "../../channels/types.js";
 
 type ComponentPayload = { "type": number };
@@ -49,7 +50,7 @@ export function resolveComponent<Data extends ComponentPayload>(component: Compo
 
 function resolveEnumName(codes: EnumCodes, name: unknown, field: string): number {
     const value = typeof name === "string" && Object.hasOwn(codes, name) ? codes[name] : undefined;
-    if (value === undefined) throw new TypeError(`Invalid ${field}: ${String(name)}.`);
+    if (value === undefined) throw new AxiniteTypeError(`Invalid ${field}: ${String(name)}.`);
     return value;
 }
 
@@ -61,9 +62,9 @@ export function encodeComponentFields(fields: object, enums: ComponentEnumFields
         if (value === undefined) continue;
 
         const codes = enums[field];
-        if (!codes) throw new TypeError(`This component does not support ${field}.`);
+        if (!codes) throw new AxiniteTypeError(`This component does not support ${field}.`);
         if (field === "channel_types") {
-            if (!Array.isArray(value)) throw new TypeError("channel_types must be an array of channel type names.");
+            if (!Array.isArray(value)) throw new AxiniteTypeError("channel_types must be an array of channel type names.");
             data[field] = value.map(name => resolveEnumName(codes, name, field));
         } else {
             data[field] = resolveEnumName(codes, value, field);
@@ -74,11 +75,11 @@ export function encodeComponentFields(fields: object, enums: ComponentEnumFields
 }
 
 export function checkCount(count: number, minimum: number, maximum: number, field: string): void {
-    if (count < minimum || count > maximum) throw new RangeError(`${field} must have between ${minimum} and ${maximum} entries.`);
+    if (count < minimum || count > maximum) throw new AxiniteTypeError(`${field} must have between ${minimum} and ${maximum} entries.`);
 }
 
 export function checkCustomId(customId: string | undefined): boolean {
     if (customId === undefined) return false;
-    if (typeof customId !== "string" || customId.length === 0 || [...customId].length > 100) throw new RangeError("Component custom IDs must be between 1 and 100 characters long.");
+    if (typeof customId !== "string" || customId.length === 0 || [...customId].length > 100) throw new AxiniteTypeError("Component custom IDs must be between 1 and 100 characters long.");
     return true;
 }

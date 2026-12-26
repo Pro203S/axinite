@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { GAT_AuthenticatePayload, GAT_ControlEvents, GAT_DispatchPayload, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway.js";
+import AxiniteError from "../errors/AxiniteError.js";
+import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
 import type EventEmitter from "../lib/eventEmitter.js";
 import ws, { encodeGatewayPayload } from "./socket.js";
 
@@ -43,11 +45,12 @@ export default class Shard {
         void this.run(() => {
             startedConnection = true;
             started.resolve();
-        }).catch(error => {
+        }).catch(cause => {
             if (this._signal.aborted) {
                 started.reject(this._signal.reason);
                 return;
             }
+            const error = cause instanceof AxiniteError ? cause : new AxiniteGatewayError("Discord Gateway connection failed.", { cause });
             started.reject(error);
             this._onFailure(error);
             if (startedConnection) console.error(error);
@@ -87,7 +90,7 @@ export default class Shard {
 
             const { code, reason, reconnectImmediately } = await closed.promise;
             this._signal.throwIfAborted();
-            if (fatalCloseCodes.has(code)) throw new Error(`Discord Gateway shard ${this._shard[0]} closed with code ${code}${reason ? ` (${reason})` : ""}.`);
+            if (fatalCloseCodes.has(code)) throw new AxiniteGatewayError(code, { detail: `Shard ${this._shard[0]}${reason ? `: ${reason}` : ""}` });
             if (invalidSessionCloseCodes.has(code) || (canResume && !sent && !reconnectImmediately)) this.clearSession();
 
             if (!reconnectImmediately) await sleep(1_000 + Math.random() * 4_000, undefined, { signal: this._signal });
@@ -227,9 +230,10 @@ export default class Shard {
 
         try {
             socket.connect();
-        } catch (error) {
+        } catch (cause) {
             close(4000, "Gateway connection failed");
-            throw error;
+            if (cause instanceof AxiniteError) throw cause;
+            throw new AxiniteGatewayError("Discord Gateway connection failed.", { cause });
         }
         return authSent.promise;
     }

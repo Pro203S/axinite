@@ -20,6 +20,13 @@
 - Verify API compatibility with the versions installed in the project.
 - Preserve backward compatibility unless explicitly instructed otherwise.
 
+## Error Handling
+
+- Use `AxiniteTypeError` for invalid types, values, ranges, and missing required input.
+- Use `AxiniteRESTError` for Discord REST request failures and invalid REST responses.
+- Use `AxiniteGatewayError` for Discord Gateway connection, session, dispatch, and rate-limit failures.
+- Use `AxiniteError` for other library-originated failures. Apply the same classes when rejecting promises, and propagate existing Axinite errors unchanged.
+
 ## Framework Development
 
 - Keep the public API simple, intuitive, and consistent.

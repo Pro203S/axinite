@@ -3,6 +3,9 @@ import REST, { getRest, runWithRest, setRest } from "../api/REST.js";
 import Interaction, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
 import type { CMD_ApplicationCommand, CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback, CMD_ModalHandler } from "../commands/types.js";
+import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
+import AxiniteRESTError from "../errors/AxiniteRESTError.js";
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import Gateway, { setGateway } from "../gateway/index.js";
 import { GatewayIntentBits } from "../gateway/intent.js";
 import BitWise from "../lib/bitwise.js";
@@ -89,7 +92,7 @@ export default class Axinite {
     registerCommand<T extends CMD_CommandCreators>(info: T, handler: CMD_HandlerCallback<T>): Axinite {
         const guildId = "guildId" in info ? info.guildId : undefined;
         if (guildId !== undefined && (typeof guildId !== "string" || !/^\d+$/.test(guildId))) {
-            throw new TypeError("Guild commands require a Discord guild ID.");
+            throw new AxiniteTypeError("Guild commands require a Discord guild ID.");
         }
 
         const cmd = info.getJSON();
@@ -102,7 +105,7 @@ export default class Axinite {
 
     registerAutocomplete(cmdName: string, handler: CMD_AutocompleteHandler, guildId?: string): Axinite {
         if (guildId !== undefined && (typeof guildId !== "string" || !/^\d+$/.test(guildId))) {
-            throw new TypeError("Guild commands require a Discord guild ID.");
+            throw new AxiniteTypeError("Guild commands require a Discord guild ID.");
         }
 
         const handlers = this._autocompleteHandlers.get(guildId) ?? new Map<string, CMD_AutocompleteHandler>();
@@ -141,7 +144,7 @@ export default class Axinite {
     }
 
     async logout(): Promise<void> {
-        const reason = new DOMException("Discord login was cancelled.", "AbortError");
+        const reason = new AxiniteGatewayError("Discord login was cancelled.");
         this._loginController.abort(reason);
         this._loginController = new AbortController();
         this._login?.gateway.disconnect(reason);
@@ -223,19 +226,19 @@ export default class Axinite {
             const path = `/applications/${appId}${scopePath}/commands`;
             if (guildId === undefined) {
                 const existing = await rest.get<Pick<CMD_ApplicationCommand, "id" | "name" | "type">[]>(path, { doNotCache: true });
-                if (!Array.isArray(existing)) throw new Error(`Discord did not return a command list for ${path}.`);
+                if (!Array.isArray(existing)) throw new AxiniteRESTError({ message: `Discord did not return a command list for ${path}.` });
 
                 const entryPoint = existing.find(command => command.type === 4 && !commands.some(next => next.type === 4 && next.name === command.name));
                 if (entryPoint) {
                     // Force another sync if the deletion succeeds but the overwrite fails.
                     await data.set(cacheKey, "");
                     const deleted = await rest.delete<unknown>(`${path}/${entryPoint.id}`);
-                    if (deleted !== undefined) throw new Error(`Discord did not confirm deletion of Entry Point command ${entryPoint.id}.`);
+                    if (deleted !== undefined) throw new AxiniteRESTError({ message: `Discord did not confirm deletion of Entry Point command ${entryPoint.id}.` });
                 }
             }
 
             const response = await rest.put<unknown>(path, { body: commands });
-            if (!Array.isArray(response)) throw new Error(`Discord did not return a command list for ${path}.`);
+            if (!Array.isArray(response)) throw new AxiniteRESTError({ message: `Discord did not return a command list for ${path}.` });
 
             if (guildId === undefined) {
                 await data.set(cacheKey, commandMap);

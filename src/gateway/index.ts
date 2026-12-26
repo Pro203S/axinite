@@ -1,6 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { getRest, getScopedRest, runWithRest, type default as REST } from "../api/REST.js";
 import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_DispatchPayload, GAT_SendEvents, GET_GatewayBot } from "../api/gateway.js";
+import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
+import AxiniteRESTError from "../errors/AxiniteRESTError.js";
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import EventEmitter from "../lib/eventEmitter.js";
 import Shard from "./shard.js";
 import { encodeGatewayPayload } from "./socket.js";
@@ -34,7 +37,7 @@ export function setGateway(gateway: Gateway): void {
 export function getGateway(): Gateway {
     const rest = getScopedRest();
     const gateway = rest ? gateways.get(rest) : Array.from(gateways.values()).at(-1);
-    if (!gateway || gateway.signal.aborted) throw new Error("Gateway is not connected.");
+    if (!gateway || gateway.signal.aborted) throw new AxiniteGatewayError("Gateway is not connected.");
     return gateway;
 }
 
@@ -67,7 +70,7 @@ export default class Gateway {
     send(data: GAT_SendEvents): void {
         const { op, d } = data;
         if (op === 2 || op === 6) {
-            throw new Error("Discord Gateway manages Identify and Resume during connection setup.");
+            throw new AxiniteGatewayError("Discord Gateway manages Identify and Resume during connection setup.");
         }
         if (op === 3) {
             this._presence = encodeGatewayPayload(data);
@@ -107,10 +110,10 @@ export default class Gateway {
 
     private sendFullGuildMemberRequest(shard: Shard, guildId: string, payload: string): void {
         const key = `${this._rest.applicationId}:${guildId}`;
-        if (queuedGuildMemberRequests.has(key)) throw new Error(`A full Discord Gateway member request for guild ${guildId} is already queued.`);
+        if (queuedGuildMemberRequests.has(key)) throw new AxiniteGatewayError(`A full Discord Gateway member request for guild ${guildId} is already queued.`);
 
         const remaining = (guildMemberCooldowns.get(key)?.retryAt ?? 0) - performance.now();
-        if (remaining > 0) throw new Error(`Discord Gateway full member request for guild ${guildId} is rate limited. Retry after ${Math.ceil(remaining / 1000)} seconds.`);
+        if (remaining > 0) throw new AxiniteGatewayError(`Discord Gateway full member request for guild ${guildId} is rate limited. Retry after ${Math.ceil(remaining / 1000)} seconds.`);
 
         queuedGuildMemberRequests.add(key);
         shard.send(payload, sent => {
@@ -123,7 +126,7 @@ export default class Gateway {
         const signal = this._controller.signal;
         signal.throwIfAborted();
         if (timeout !== undefined && (!Number.isFinite(timeout) || timeout < 0 || timeout > 2_147_483_647)) {
-            throw new RangeError("Dispatch timeout must be between 0 and 2147483647 milliseconds.");
+            throw new AxiniteTypeError("Dispatch timeout must be between 0 and 2147483647 milliseconds.");
         }
 
         return new Promise((resolve, reject) => {
@@ -147,7 +150,7 @@ export default class Gateway {
             if (timeout !== undefined) {
                 timer = setTimeout(() => {
                     cleanup();
-                    reject(new Error(`Timed out waiting for Discord Gateway dispatch ${eventName}.`));
+                    reject(new AxiniteGatewayError(`Timed out waiting for Discord Gateway dispatch ${eventName}.`));
                 }, timeout);
             }
         });
@@ -155,13 +158,13 @@ export default class Gateway {
 
     async connect(dispatchEvents?: EventEmitter<GAT_DispatchEvents>, controlEvents?: EventEmitter<GAT_ControlEvents>): Promise<void> {
         if (this._shardCount !== "auto" && (!Number.isSafeInteger(this._shardCount) || this._shardCount < 1)) {
-            throw new RangeError("Discord shard count must be a positive integer or 'auto'.");
+            throw new AxiniteTypeError("Discord shard count must be a positive integer or 'auto'.");
         }
 
         const { url, shards, session_start_limit: limits } = await this.fetchGatewayInfo();
         const count = this._shardCount === "auto" ? shards : this._shardCount;
         if (count > this._remainingStarts) {
-            throw new Error(`Discord Gateway requires ${count} session starts, but only ${this._remainingStarts} remain. The limit resets in ${limits.reset_after} ms.`);
+            throw new AxiniteGatewayError(`Discord Gateway requires ${count} session starts, but only ${this._remainingStarts} remain. The limit resets in ${limits.reset_after} ms.`);
         }
 
         const signal = this._controller.signal;
@@ -195,7 +198,7 @@ export default class Gateway {
         signal.throwIfAborted();
     }
 
-    disconnect(reason?: unknown): void {
+    disconnect(reason: unknown = new AxiniteGatewayError("Discord Gateway was disconnected.")): void {
         this._controller.abort(reason);
         this._dispatch.removeAllListeners();
         for (const shard of this._shards) shard.disconnect();
@@ -213,7 +216,7 @@ export default class Gateway {
         if (typeof gateway?.url !== "string" || !Number.isSafeInteger(gateway.shards) || gateway.shards < 1 || !limits ||
             !Number.isSafeInteger(limits.max_concurrency) || limits.max_concurrency < 1 ||
             !Number.isSafeInteger(limits.remaining) || limits.remaining < 0 || !Number.isFinite(limits.reset_after) || limits.reset_after < 0) {
-            throw new Error("Discord did not return valid Gateway Bot information.");
+            throw new AxiniteRESTError({ message: "Discord did not return valid Gateway Bot information." });
         }
 
         this._remainingStarts = limits.remaining;

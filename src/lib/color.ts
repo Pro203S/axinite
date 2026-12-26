@@ -1,3 +1,5 @@
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
+
 export type Color = `#${string}` | number;
 
 export function colorToNum(color: Color): number {
@@ -12,7 +14,7 @@ export function colorToNum(color: Color): number {
     }
 
     const result = parseInt(hex, 16);
-    if (isNaN(result)) throw new Error(`${color} is not valid color value.`);
+    if (isNaN(result)) throw new AxiniteTypeError(`${color} is not valid color value.`);
 
     return result;
 }

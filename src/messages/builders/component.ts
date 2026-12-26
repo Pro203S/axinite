@@ -1,3 +1,4 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../api/gateway.js";
 import { MSG_ButtonStyle } from "../types.js";
 import type {
@@ -59,7 +60,7 @@ class Component<Type extends ComponentName = ComponentName> {
     private _body: ComponentDraft = {};
 
     constructor(private readonly _type: Type) {
-        if (typeof _type !== "string" || !Object.hasOwn(ComponentType, _type)) throw new TypeError(`Unknown component type ${String(_type)}.`);
+        if (typeof _type !== "string" || !Object.hasOwn(ComponentType, _type)) throw new AxiniteTypeError(`Unknown component type ${String(_type)}.`);
         if (_type === "container") this._body.components = [];
     }
 
@@ -150,59 +151,59 @@ class Component<Type extends ComponentName = ComponentName> {
             case ComponentType.action_row:
                 checkCount(components?.length ?? 0, 1, 5, "Action Row components");
                 if (components && components.length > 1 && components.some(child => child.type !== ComponentType.button && child.type !== ComponentType.overflow_menu)) {
-                    throw new TypeError("A select menu must be the only component in its Action Row.");
+                    throw new AxiniteTypeError("A select menu must be the only component in its Action Row.");
                 }
                 break;
             case ComponentType.button:
-                if (style === undefined) throw new TypeError("Buttons require a style.");
+                if (style === undefined) throw new AxiniteTypeError("Buttons require a style.");
                 if (style === MSG_ButtonStyle.link) {
-                    if (!url || hasCustomId || this._body.sku_id !== undefined) throw new TypeError("Link buttons require a URL and forbid custom IDs and SKU IDs.");
+                    if (!url || hasCustomId || this._body.sku_id !== undefined) throw new AxiniteTypeError("Link buttons require a URL and forbid custom IDs and SKU IDs.");
                 } else if (style === MSG_ButtonStyle.premium) {
-                    if (!this._body.sku_id || hasCustomId || url !== undefined || label !== undefined || this._body.emoji !== undefined) throw new TypeError("Premium buttons require a SKU ID and forbid custom IDs, URLs, labels and emojis.");
+                    if (!this._body.sku_id || hasCustomId || url !== undefined || label !== undefined || this._body.emoji !== undefined) throw new AxiniteTypeError("Premium buttons require a SKU ID and forbid custom IDs, URLs, labels and emojis.");
                 } else if (!hasCustomId || url !== undefined || this._body.sku_id !== undefined) {
-                    throw new TypeError("This button style requires a custom ID and forbids URLs and SKU IDs.");
+                    throw new AxiniteTypeError("This button style requires a custom ID and forbids URLs and SKU IDs.");
                 }
                 break;
             case ComponentType.string_select:
                 checkCount(options?.length ?? 0, 1, 25, "String Select options");
-                if (!hasCustomId) throw new TypeError("Select menus require a custom ID.");
+                if (!hasCustomId) throw new AxiniteTypeError("Select menus require a custom ID.");
                 break;
             case ComponentType.user_select:
             case ComponentType.role_select:
             case ComponentType.mentionable_select:
             case ComponentType.channel_select:
-                if (!hasCustomId) throw new TypeError("Select menus require a custom ID.");
+                if (!hasCustomId) throw new AxiniteTypeError("Select menus require a custom ID.");
                 break;
             case ComponentType.section:
                 checkCount(components?.length ?? 0, 1, 3, "Section components");
-                if (!this._body.accessory) throw new TypeError("Sections require an accessory.");
+                if (!this._body.accessory) throw new AxiniteTypeError("Sections require an accessory.");
                 break;
             case ComponentType.thumbnail:
-                if (!this._body.media?.url) throw new TypeError("Thumbnails require a media URL.");
+                if (!this._body.media?.url) throw new AxiniteTypeError("Thumbnails require a media URL.");
                 break;
             case ComponentType.media_gallery:
                 checkCount(items?.length ?? 0, 1, 10, "Media Gallery items");
                 break;
             case ComponentType.file: {
                 const fileUrl = this._body.file?.url;
-                if (!fileUrl?.startsWith("attachment://") || fileUrl.length === "attachment://".length) throw new TypeError("File components require an attachment:// URL with a filename.");
+                if (!fileUrl?.startsWith("attachment://") || fileUrl.length === "attachment://".length) throw new AxiniteTypeError("File components require an attachment:// URL with a filename.");
                 break;
             }
             case ComponentType.container:
-                if (!components) throw new TypeError("Containers require a components array.");
+                if (!components) throw new AxiniteTypeError("Containers require a components array.");
                 break;
             case ComponentType.collapsible:
                 checkCount(items?.length ?? 0, 1, 10, "Collapsible items");
-                if (items?.some(item => !("components" in item) || item.components.length === 0)) throw new RangeError("Collapsible items require at least one component.");
+                if (items?.some(item => !("components" in item) || item.components.length === 0)) throw new AxiniteTypeError("Collapsible items require at least one component.");
                 break;
             case ComponentType.overflow_menu:
                 checkCount(groups?.length ?? 0, 1, 8, "Overflow Menu groups");
                 checkCount(groups?.reduce((count, group) => count + group.components.length, 0) ?? 0, 1, 8, "Overflow Menu items");
-                if (groups?.some(group => group.components.length === 0)) throw new RangeError("Overflow Menu groups require at least one action item.");
+                if (groups?.some(group => group.components.length === 0)) throw new AxiniteTypeError("Overflow Menu groups require at least one action item.");
                 break;
             case ComponentType.menu_action_item:
-                if (label === undefined) throw new TypeError("Menu action items require a label.");
-                if (style === MenuActionItemStyle.link ? !url || hasCustomId : !hasCustomId || url !== undefined) throw new TypeError("Link menu action items require a URL and other menu action items require a custom ID.");
+                if (label === undefined) throw new AxiniteTypeError("Menu action items require a label.");
+                if (style === MenuActionItemStyle.link ? !url || hasCustomId : !hasCustomId || url !== undefined) throw new AxiniteTypeError("Link menu action items require a URL and other menu action items require a custom ID.");
                 break;
         }
     }

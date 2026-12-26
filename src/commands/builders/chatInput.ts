@@ -1,3 +1,4 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import BitWise from "../../lib/bitwise.js";
 import ApplicationCommandOption from "./../option.js";
 import { PermissionBits } from "./../permissions.js";
@@ -72,7 +73,7 @@ export default class ChatInputCommand {
             return this;
         }
 
-        throw new TypeError("Command options cannot mix parameters with subcommands or subcommand groups.");
+        throw new AxiniteTypeError("Command options cannot mix parameters with subcommands or subcommand groups.");
     }
 
     getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<1> : CMD_CreateGuildApplicationCommandBody<1> {

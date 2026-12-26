@@ -1,3 +1,4 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../api/gateway.js";
 import type { MSG_ModalComponent, MSG_Select } from "../types.js";
 import {
@@ -47,7 +48,7 @@ function isModalInput(component: ModalInput | MSG_Select): component is ModalInp
 
 function resolveModalInput(input: ComponentInput<ModalInput | MSG_Select>): ModalInput {
     const component = resolveComponent(input);
-    if (!isModalInput(component)) throw new TypeError("Labels require a modal input. Modal select menus do not support the disabled field.");
+    if (!isModalInput(component)) throw new AxiniteTypeError("Labels require a modal input. Modal select menus do not support the disabled field.");
     return component;
 }
 
@@ -55,7 +56,7 @@ class ModalComponent<Type extends ModalName = ModalName> {
     private _body: ModalDraft = {};
 
     constructor(private readonly _type: Type) {
-        if (typeof _type !== "string" || !Object.hasOwn(ComponentType, _type)) throw new TypeError(`Unknown modal component type ${String(_type)}.`);
+        if (typeof _type !== "string" || !Object.hasOwn(ComponentType, _type)) throw new AxiniteTypeError(`Unknown modal component type ${String(_type)}.`);
     }
 
     set(fields: Partial<BuilderFields<Type>>): this {
@@ -129,20 +130,20 @@ class ModalComponent<Type extends ModalName = ModalName> {
     private validate(): void {
         const { custom_id, style, label, component, options, content, disabled, file_types } = this._body;
         if (this._type === "text_display") {
-            if (content === undefined) throw new TypeError("Text displays require content.");
+            if (content === undefined) throw new AxiniteTypeError("Text displays require content.");
             return;
         }
         if (this._type === "label") {
-            if (label === undefined || !component || !isModalInput(component)) throw new TypeError("Labels require text and a supported modal input.");
+            if (label === undefined || !component || !isModalInput(component)) throw new AxiniteTypeError("Labels require text and a supported modal input.");
             return;
         }
 
-        if (!checkCustomId(custom_id)) throw new TypeError("Modal inputs require a custom ID.");
-        if (disabled !== undefined) throw new TypeError("Modal select menus do not support the disabled field.");
+        if (!checkCustomId(custom_id)) throw new AxiniteTypeError("Modal inputs require a custom ID.");
+        if (disabled !== undefined) throw new AxiniteTypeError("Modal select menus do not support the disabled field.");
 
         switch (this._type) {
             case "text_input":
-                if (style !== TextInputStyle.short && style !== TextInputStyle.paragraph) throw new TypeError("Text inputs require a style.");
+                if (style !== TextInputStyle.short && style !== TextInputStyle.paragraph) throw new AxiniteTypeError("Text inputs require a style.");
                 break;
             case "string_select":
                 checkCount(options?.length ?? 0, 1, 25, "String Select options");

@@ -1,3 +1,5 @@
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
+
 function serialize(data: unknown): string {
     if (data === null) return "null";
 
@@ -31,7 +33,7 @@ function serialize(data: unknown): string {
         }
 
         default:
-            throw new TypeError(`Unsupported type: ${typeof data}`);
+            throw new AxiniteTypeError(`Unsupported type: ${typeof data}`);
     }
 }
 

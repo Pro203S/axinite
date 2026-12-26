@@ -3,6 +3,7 @@ import type { GAT_DispatchEvents, GAT_RateLimitedData, GAT_SendEvents } from "..
 import type { GLD_MembersChunkData, GLD_SoundboardSound } from "../guilds/types.js";
 import type { USR_PresenceUpdateData } from "../main/index.js";
 import type { CNL_ChannelInfoData, CNL_ChannelInfoField } from "../channels/types.js";
+import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
 
 // Update Voice State는 voice/voice.ts에 구현
 
@@ -46,9 +47,9 @@ function requestDispatch<Event extends keyof GAT_DispatchEvents, Result>(gateway
         const onRateLimited = ({ opcode, retry_after, meta }: GAT_RateLimitedData) => {
             if (!memberRequest || opcode !== 8 || meta.guild_id !== memberRequest.guild_id) return;
             if (meta.nonce !== undefined ? meta.nonce !== memberRequest.nonce : memberRequest.query !== "" || memberRequest.limit !== 0) return;
-            fail(new Error(`Discord Gateway member request for guild ${meta.guild_id} was rate limited. Retry after ${retry_after} seconds.`));
+            fail(new AxiniteGatewayError(`Discord Gateway member request for guild ${meta.guild_id} was rate limited. Retry after ${retry_after} seconds.`));
         };
-        const timer = setTimeout(() => fail(new Error(timeoutMessage)), gatewayRequestTimeout).unref();
+        const timer = setTimeout(() => fail(new AxiniteGatewayError(timeoutMessage)), gatewayRequestTimeout).unref();
 
         signal.addEventListener("abort", onAbort, { once: true });
         gateway.onDispatch(event, onDispatch);
@@ -61,10 +62,6 @@ function requestDispatch<Event extends keyof GAT_DispatchEvents, Result>(gateway
     });
 }
 
-/**
- * Gateway로 보낼 수 있는 이벤트를 보냅니다.  
- * Identify, Resume, Heartbeat는 Axinite에서 자동으로 핸들합니다.  
- */
 const Client = {
     setPresence(data: USR_PresenceUpdateData) {
         const g = getGateway();
