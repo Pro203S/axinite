@@ -6,7 +6,6 @@ Discord 봇 프레임워크
 |-|-|
 |[Getting Started](./docs/en/gettingStarted.md)|[시작하기](./docs/ko/gettingStarted.md)|
 |[Registering a Command](./docs/en/registerCommand.md)|[명령어 등록하기](./docs/ko/registerCommand.md)|
-|[Managing Guilds](./docs/en/guilds.md)|[길드 관리](./docs/ko/registerCommand.md)|
 
 ```typescript
 import Axinite, { ChatInputCommand, type AxiniteConfig } from "axinite";

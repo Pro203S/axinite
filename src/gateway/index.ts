@@ -77,9 +77,7 @@ export default class Gateway {
                 }
                 break;
             case 43:
-                for (const guildId of d.guild_ids) {
-                    this._shards[shardId(guildId)]?.send({ ...data, d: { guild_id: guildId, fields: d.fields } });
-                }
+                this._shards[shardId(d.guild_id)]?.send({ ...data, d: { guild_id: d.guild_id, fields: d.fields } });
                 break;
         }
     }

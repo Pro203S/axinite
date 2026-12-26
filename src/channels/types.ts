@@ -103,9 +103,16 @@ export type CNL_ThreadMembersUpdateData = {
     "removed_member_ids"?: string[];
 };
 
-export type CNL_ChannelInfoData = {
+type CNL_ChannelInfoFields = {
+    "status"?: string | null;
+    "voice_start_time"?: number | null;
+};
+
+export type CNL_ChannelInfoField = keyof CNL_ChannelInfoFields;
+
+export type CNL_ChannelInfoData<Fields extends readonly CNL_ChannelInfoField[] = readonly CNL_ChannelInfoField[]> = {
     "guild_id": string;
-    "channels": { "id": string; "status"?: string | null; "voice_start_time"?: number | null }[];
+    "channels": ({ "id": string } & Pick<CNL_ChannelInfoFields, Fields[number]>)[];
 };
 
 export type CNL_ChannelPinsUpdateData = {

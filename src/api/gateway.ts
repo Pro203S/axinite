@@ -1,5 +1,5 @@
 import type {
-    CNL_Channel, CNL_ChannelInfoData, CNL_ChannelPinsUpdateData, CNL_GuildChannel, CNL_InviteCreateData, CNL_InviteDeleteData,
+    CNL_Channel, CNL_ChannelInfoData, CNL_ChannelInfoField, CNL_ChannelPinsUpdateData, CNL_GuildChannel, CNL_InviteCreateData, CNL_InviteDeleteData,
     CNL_StageInstance, CNL_Thread, CNL_ThreadCreateData, CNL_ThreadDeleteData, CNL_ThreadListSyncData, CNL_ThreadMemberUpdateData,
     CNL_ThreadMembersUpdateData, CNL_VoiceChannelEffectSendData, CNL_VoiceChannelStartTimeUpdateData, CNL_VoiceChannelStatusUpdateData,
     CNL_VoiceServerUpdateData, CNL_VoiceState, CNL_WebhooksUpdateData
@@ -487,7 +487,7 @@ export type GAT_SendEvents =
         GAT_GatewayPayload<false, {
             "guild_id": string,
             "query"?: string,
-            "limit": number,
+            "limit"?: number,
             "presences"?: boolean,
             "user_ids"?: string[],
             "nonce"?: string
@@ -498,8 +498,8 @@ export type GAT_SendEvents =
         }, 31> |
         // channel please
         GAT_GatewayPayload<false, {
-            "guild_ids": string[],
-            "fields": ("status" | "voice_start_time")[]
+            "guild_id": string,
+            "fields": readonly CNL_ChannelInfoField[]
         }, 43> |
         // update voice state
         GAT_GatewayPayload<false, {

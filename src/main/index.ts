@@ -1,9 +1,9 @@
-import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageComponentInteraction, type GAT_MessageInteractableComponents, type GAT_MessageInteractionResponse, type GAT_ReadyData } from "../api/gateway.js";
+import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageInteractableComponents, type GAT_ReadyData } from "../api/gateway.js";
 import REST, { getRest, runWithRest, setRest } from "../api/REST.js";
 import Interaction, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
 import type { CMD_ApplicationCommand, CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback, CMD_ModalHandler } from "../commands/types.js";
-import Gateway, { getGateway, setGateway } from "../gateway/index.js";
+import Gateway, { setGateway } from "../gateway/index.js";
 import { GatewayIntentBits } from "../gateway/intent.js";
 import BitWise from "../lib/bitwise.js";
 import { setCacheTime } from "../lib/cache.js";
@@ -134,21 +134,6 @@ export default class Axinite {
         this._eventEmitter.addListener(eventName, (...args) => runWithRest(this._rest, () => handler(...args)));
 
         return this;
-    }
-
-    setPresence(data: USR_PresenceUpdateData): void {
-        const gateway = runWithRest(this._rest, getGateway);
-
-        const { status, since = status === "idle" ? Date.now() : null, afk, activities } = data;
-        gateway.send({
-            "op": 3,
-            "d": {
-                since,
-                activities: activities.map(({ name, type, url, state }) => ({ name, type, url, state })),
-                status,
-                afk
-            }
-        });
     }
 
     async login(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {

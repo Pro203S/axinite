@@ -1,4 +1,4 @@
-import Axinite, { ChatInputCommand, Guilds } from "../../dist";
+import Axinite, { ChatInputCommand, Client } from "../../dist";
 import { config } from "./env";
 
 new Axinite(config)
@@ -7,10 +7,12 @@ new Axinite(config)
             .name("ping")
             .description("pong"),
         async ({ interaction, callback }) => {
-            callback.message("pong");
+            await callback.defer();
+            await callback.message("pong");
         }
     )
-    .login(({ user }) => console.log(`logged in as ${user.global_name ?? user.username}#${user.discriminator}`));
-
-const guild = await Guilds.get("1316069828108226590");
-console.log((await guild.preview()));
+    .login(async ({ user }) => {
+        console.log(`logged in as ${user.global_name ?? user.username}#${user.discriminator}`);
+        const channels = await Client.getChannelInfo("1478551678104899705", ["voice_start_time"]);
+        
+    });

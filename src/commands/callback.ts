@@ -1,4 +1,4 @@
-import { GAT_InteractionResponseTypeMap, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_ModalInteractionResponseData } from "../api/gateway.js";
+import { GAT_InteractionResponseTypeMap, type GAT_DeferredUpdateMessageInteractionResponse, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_MessageInteractionResponseData, type GAT_ModalInteractionResponseData, type GAT_UpdateMessageInteractionResponse } from "../api/gateway.js";
 import { getRest } from "../api/REST.js";
 import { resolveComponent, type ComponentInput } from "../messages/builders/componentFields.js";
 import type Embed from "../messages/builders/embed.js";
@@ -43,10 +43,33 @@ export default class Callback {
         return;
     }
 
+    /**
+     * Defers a new interaction response and shows a loading indicator.
+     * Call this within 3 seconds, then use `edit()` to complete the new response message.
+     * @param ephemeral Whether the new response is visible only to the invoking user.
+     */
     async defer(ephemeral?: boolean) {
         await this.create("defer_message", {
             "flags": ephemeral ? 64 : 0
         });
+        return;
+    }
+
+    /**
+     * Acknowledges a component interaction without showing a loading indicator.
+     * Call this within 3 seconds, then use `edit()` to update the message that contained the component.
+     */
+    async updateDeferred() {
+        await this.create("update_deferred_message", null);
+        return;
+    }
+
+    /**
+     * Updates the message attached to a component interaction as the initial response.
+     * Use this when the update is ready within 3 seconds of receiving the interaction.
+     */
+    async update(data: GAT_MessageInteractionResponseData) {
+        await this.create("update_message", data);
         return;
     }
 

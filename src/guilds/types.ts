@@ -1,4 +1,5 @@
 import type { CNL_Channel, CNL_StageInstance, CNL_Thread, CNL_VoiceState } from "../channels/types.js";
+import type { Locale } from "../types.js";
 import type { USR_AvatarDecorationData, USR_Collectibles, USR_Presence, USR_User } from "../users/types.js";
 
 export type GLD_Guild<WithCounts extends boolean = false> = {
@@ -13,16 +14,16 @@ export type GLD_Guild<WithCounts extends boolean = false> = {
     "permissions"?: string;
     "region"?: string | null;
     "afk_channel_id": string | null;
-    "afk_timeout": number;
+    "afk_timeout": GLD_AFKTimeoutType;
     "widget_enabled"?: boolean;
     "widget_channel_id"?: string | null;
-    "verification_level": 0 | 1 | 2 | 3 | 4;
-    "default_message_notifications": 0 | 1;
-    "explicit_content_filter": 0 | 1 | 2;
+    "verification_level": GLD_VerificationLevelMapType;
+    "default_message_notifications": GLD_DefaultMessageNotificationLevelType;
+    "explicit_content_filter": GLD_ExplicitContentFilterLevelType;
     "roles": GLD_Role[];
     "emojis": GLD_Emoji[];
     "features": GLD_Features[];
-    "mfa_level": 0 | 1;
+    "mfa_level": GLD_MFALevelType;
     "application_id": string | null;
     "system_channel_id": string | null;
     "system_channel_flags": number;
@@ -32,14 +33,14 @@ export type GLD_Guild<WithCounts extends boolean = false> = {
     "vanity_url_code": string | null;
     "description": string | null;
     "banner": string | null;
-    "premium_tier": 0 | 1 | 2 | 3;
+    "premium_tier": GLD_PremiumTierType;
     "premium_subscription_count"?: number;
     "preferred_locale": string;
     "public_updates_channel_id": string | null;
     "max_video_channel_users"?: number;
     "max_stage_video_channel_users"?: number;
     "welcome_screen"?: GLD_WelcomeScreen;
-    "nsfw_level": 0 | 1 | 2 | 3;
+    "nsfw_level": GLD_AgeRestrictionLevelType;
     "stickers"?: GLD_Sticker[];
     "premium_progress_bar_enabled": boolean;
     "safety_alerts_channel_id": string | null;
@@ -51,6 +52,75 @@ export type GLD_Guild<WithCounts extends boolean = false> = {
     "approximate_member_count"?: number;
     "approximate_presence_count"?: number;
 });
+
+export const GLD_DefaultMessageNotificationLevel = {
+    ALL_MESSAGES: 0,
+    ONLY_MENTIONS: 1
+} as const;
+
+export type GLD_DefaultMessageNotificationLevelType = (typeof GLD_DefaultMessageNotificationLevel)[keyof typeof GLD_DefaultMessageNotificationLevel];
+
+export const GLD_ExplicitContentFilterLevel = {
+    DISABLED: 0,
+    MEMBERS_WITHOUT_ROLES: 1,
+    ALL_MEMBERS: 2
+} as const;
+
+export type GLD_ExplicitContentFilterLevelType = (typeof GLD_ExplicitContentFilterLevel)[keyof typeof GLD_ExplicitContentFilterLevel];
+
+export const GLD_MFALevel = {
+    NONE: 0,
+    ELEVATED: 1
+} as const;
+
+export type GLD_MFALevelType = (typeof GLD_MFALevel)[keyof typeof GLD_MFALevel];
+
+export const GLD_VerificationLevelMap = {
+    NONE: 0,
+    LOW: 1,
+    MEDIUM: 2,
+    HIGH: 3,
+    VERY_HIGH: 4
+} as const;
+
+export type GLD_VerificationLevelMapType = (typeof GLD_VerificationLevelMap)[keyof typeof GLD_VerificationLevelMap];
+
+export const GLD_AgeRestrictionLevel = {
+    DEFAULT: 0,
+    EXPLICIT: 1,
+    SAFE: 2,
+    AGE_RESTRICTED: 3
+} as const;
+
+export type GLD_AgeRestrictionLevelType = (typeof GLD_AgeRestrictionLevel)[keyof typeof GLD_AgeRestrictionLevel];
+
+export const GLD_PremiumTier = {
+    NONE: 0,
+    TIER_1: 1,
+    TIER_2: 2,
+    TIER_3: 3
+} as const;
+
+export type GLD_PremiumTierType = (typeof GLD_PremiumTier)[keyof typeof GLD_PremiumTier];
+
+export const GLD_SystemChannelFlags = {
+    SUPPRESS_JOIN_NOTIFICATIONS: 1,
+    SUPPRESS_PREMIUM_SUBSCRIPTIONS: 2,
+    SUPPRESS_GUILD_REMINDER_NOTIFICATIONS: 4,
+    SUPPRESS_JOIN_NOTIFICATION_REPLIES: 8,
+    SUPPRESS_ROLE_SUBSCRIPTION_PURCHASE_NOTIFICATIONS: 16,
+    SUPPRESS_ROLE_SUBSCRIPTION_PURCHASE_NOTIFICATION_REPLIES: 32
+};
+
+export const GLD_AFKTimeout = {
+    "1min": 60,
+    "5min": 300,
+    "15min": 900,
+    "30min": 1800,
+    "1hr": 3600
+};
+
+export type GLD_AFKTimeoutType = (typeof GLD_AFKTimeout)[keyof typeof GLD_AFKTimeout];
 
 export type GLD_Features = "ANIMATED_BANNER" |
     "ANIMATED_ICON" |
@@ -386,3 +456,26 @@ export type GLD_AuditLogOptions = {
 };
 
 export type GLD_AuditLogEntryCreateData = GLD_AuditLogEntry & { "guild_id": string };
+
+export type GLD_GuildModifyData<IsParameter extends boolean = false> = Partial<{
+    "name": string,
+    "region": string,
+    "verification_level": IsParameter extends true ? keyof typeof GLD_VerificationLevelMap : GLD_VerificationLevelMapType,
+    "default_message_notifications": IsParameter extends true ? keyof typeof GLD_DefaultMessageNotificationLevel : GLD_DefaultMessageNotificationLevelType,
+    "explicit_content_filter": IsParameter extends true ? keyof typeof GLD_ExplicitContentFilterLevel : GLD_ExplicitContentFilterLevelType,
+    "afk_channel_id": string,
+    "afk_timeout": IsParameter extends true ? keyof typeof GLD_AFKTimeout : GLD_AFKTimeoutType,
+    "icon": string,
+    "splash": string,
+    "discovert_splash": string,
+    "banner": string,
+    "system_channel_id": string,
+    "system_channel_flags": number,
+    "rules_channel_id": string,
+    "public_updates_channel_id": string,
+    "preferred_locale": Locale,
+    "features": GLD_Features[],
+    "description": string,
+    "premium_progress_bar_enabled": boolean,
+    "safety_alerts_channel_id": string
+}>;

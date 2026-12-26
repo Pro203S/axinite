@@ -5,6 +5,7 @@ import type {
     GAT_LaunchActivityInteractionResponse, GAT_MessageComponentInteraction, GAT_MessageInteractableComponents, GAT_ModalSubmitInteraction, GAT_ResolvedData
 } from "../api/gateway.js";
 import type { CNL_ChannelType } from "../channels/types.js";
+import type { Locale } from "../types.js";
 import type ChatInputCommand from "./builders/chatInput.js";
 import type EntryPointCommand from "./builders/entryPoint.js";
 import type MessageContextMenuCommand from "./builders/messageContextMenu.js";
@@ -16,11 +17,7 @@ export type CMD_EntryPointCommandHandlerType = 1 | 2;
 export type CMD_ApplicationIntegrationType = 0 | 1;
 export type CMD_InteractionContextType = 0 | 1 | 2;
 
-export type CMD_Locale =
-    "id" | "da" | "de" | "en-GB" | "en-US" | "es-ES" | "es-419" | "fr" | "hr" | "it" | "lt" | "hu" | "nl" | "no" | "pl" | "pt-BR" |
-    "ro" | "fi" | "sv-SE" | "vi" | "tr" | "cs" | "el" | "bg" | "ru" | "uk" | "hi" | "th" | "zh-CN" | "ja" | "zh-TW" | "ko";
-
-export type CMD_Localizations = Partial<Record<CMD_Locale, string>>;
+export type CMD_Localizations = Partial<Record<Locale, string>>;
 
 type CMD_NameFields = {
     "name": string;
