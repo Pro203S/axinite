@@ -1,31 +1,28 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 import AxiniteError from "../errors/AxiniteError.js";
 import AxiniteRESTError from "../errors/AxiniteRESTError.js";
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
+import { globals } from "../lib/global.js";
 
 const apiOrigin = "https://discord.com";
 const maxRateLimitRetries = 3;
 
-const restContext = new AsyncLocalStorage<REST>();
-let currentRest: REST | undefined;
-
 export function setRest(rest: REST): void {
-    currentRest = rest;
+    globals.currentRest = rest;
 }
 
 export function getRest(): REST {
-    const rest = getScopedRest() ?? currentRest;
+    const rest = getScopedRest() ?? globals.currentRest;
     if (!rest) throw new AxiniteError("Axinite has not been initialized.");
     return rest;
 }
 
 export function getScopedRest(): REST | undefined {
-    return restContext.getStore();
+    return globals.restContext.getStore();
 }
 
 export function runWithRest<T>(rest: REST, callback: () => T): T {
-    return restContext.run(rest, callback);
+    return globals.restContext.run(rest, callback);
 }
 
 type FetchOptions = NonNullable<Parameters<typeof fetch>[1]>;
@@ -35,19 +32,17 @@ type RESTOptions = Omit<FetchOptions, "body" | "method"> & {
     doNotCache?: boolean;
 };
 
-const responseCache = new Map<string, { route: string; data: unknown }>();
-let cacheRevision = 0;
-
 export function clearRESTCache(route?: string): void {
-    cacheRevision++;
+    const { restResponseCache } = globals;
+    globals.restCacheRevision++;
 
     if (route === undefined) {
-        responseCache.clear();
+        restResponseCache.clear();
         return;
     }
 
-    for (const [key, entry] of responseCache) {
-        if (entry.route === route) responseCache.delete(key);
+    for (const [key, entry] of restResponseCache) {
+        if (entry.route === route) restResponseCache.delete(key);
     }
 }
 
@@ -165,10 +160,10 @@ export default class REST {
 
         const canCache = !doNotCache && method === "GET" && body == null && cache !== "no-store" && cache !== "only-if-cached" && Object.values(fetchOptions).every(value => value === undefined);
         const cacheKey = canCache ? JSON.stringify([this.version, path, [...headers].sort(([a], [b]) => a.localeCompare(b))]) : undefined;
-        const revision = cacheRevision;
+        const revision = globals.restCacheRevision;
 
         if (cacheKey !== undefined && cache !== "reload" && cache !== "no-cache") {
-            const cached = responseCache.get(cacheKey);
+            const cached = globals.restResponseCache.get(cacheKey);
             if (cached) return structuredClone(cached.data) as T;
         }
 
@@ -199,8 +194,8 @@ export default class REST {
 
                 const data = await response.json() as T;
 
-                if (cacheKey !== undefined && revision === cacheRevision && !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get("cache-control") ?? "")) {
-                    responseCache.set(cacheKey, { route: path, data: structuredClone(data) });
+                if (cacheKey !== undefined && revision === globals.restCacheRevision && !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get("cache-control") ?? "")) {
+                    globals.restResponseCache.set(cacheKey, { route: path, data: structuredClone(data) });
                 }
 
                 return data;

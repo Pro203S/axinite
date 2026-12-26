@@ -1,5 +1,6 @@
 import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../api/gateway.js";
+import { IncludesKeys } from "../../lib/typeCheck.js";
 import type { MSG_ModalComponent, MSG_Select } from "../types.js";
 import {
     checkCount, checkCustomId, ComponentChannelType, encodeComponentFields, resolveComponent, type ComponentEnumFields, type ComponentField,
@@ -39,6 +40,22 @@ type ModalBuilderFields = {
 };
 type BuilderFields<Type extends ModalName> = ModalBuilderFields[Type];
 type ModalDraft = { [Field in Exclude<ComponentFieldName<ModalData>, "type">]?: ComponentField<ModalData, Field> };
+
+const ModalRequiredKeys = {
+    text_display: ["content"],
+    label: ["label", "component"],
+    text_input: ["custom_id", "style"],
+    string_select: ["custom_id", "options"],
+    user_select: ["custom_id"],
+    role_select: ["custom_id"],
+    mentionable_select: ["custom_id"],
+    channel_select: ["custom_id"],
+    file_upload: ["custom_id"],
+    radio_group: ["custom_id", "options"],
+    checkbox_group: ["custom_id", "options"],
+    checkbox: ["custom_id"],
+    color_picker: ["custom_id"]
+} satisfies Record<ModalName, (keyof ModalDraft)[]>;
 
 const modalInputTypes = Object.values(ComponentType).filter(type => type !== ComponentType.text_display && type !== ComponentType.label);
 
@@ -113,6 +130,11 @@ class ModalComponent<Type extends ModalName = ModalName> {
     }
 
     getJSON(): ModalPayload<Type> {
+        const keys = ModalRequiredKeys[this._type] satisfies (keyof typeof this._body)[];
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for ModalComponent.", {
+            "need": keys
+        });
+
         this.validate();
         return structuredClone({ ...this._body, "type": ComponentType[this._type] }) as ModalPayload<Type>;
     }

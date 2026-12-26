@@ -41,11 +41,7 @@ export default class Shard {
 
     connect(): Promise<void> {
         const started = Promise.withResolvers<void>();
-        let startedConnection = false;
-        void this.run(() => {
-            startedConnection = true;
-            started.resolve();
-        }).catch(cause => {
+        void this.run(started.resolve).catch(cause => {
             if (this._signal.aborted) {
                 started.reject(this._signal.reason);
                 return;
@@ -53,7 +49,6 @@ export default class Shard {
             const error = cause instanceof AxiniteError ? cause : new AxiniteGatewayError("Discord Gateway connection failed.", { cause });
             started.reject(error);
             this._onFailure(error);
-            if (startedConnection) console.error(error);
         });
         return started.promise;
     }

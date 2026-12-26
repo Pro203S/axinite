@@ -1,5 +1,6 @@
 import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../api/gateway.js";
+import { IncludesKeys } from "../../lib/typeCheck.js";
 import { MSG_ButtonStyle } from "../types.js";
 import type {
     MSG_ActionRow, MSG_Button, MSG_Component, MSG_Container, MSG_MenuActionItem, MSG_Section, MSG_TextDisplay
@@ -55,6 +56,25 @@ type ComponentBuilderFields = {
     >;
 };
 type BuilderFields<Type extends ComponentName> = ComponentBuilderFields[Type];
+
+const ComponentRequiredKeys = {
+    action_row: ["components"],
+    button: ["style"],
+    string_select: ["custom_id", "options"],
+    user_select: ["custom_id"],
+    role_select: ["custom_id"],
+    mentionable_select: ["custom_id"],
+    channel_select: ["custom_id"],
+    section: ["components", "accessory"],
+    thumbnail: ["media"],
+    media_gallery: ["items"],
+    file: ["file"],
+    separator: [],
+    container: ["components"],
+    collapsible: ["items"],
+    overflow_menu: ["groups"],
+    menu_action_item: ["label"]
+} satisfies Record<ComponentName, (keyof ComponentDraft)[]>;
 
 class Component<Type extends ComponentName = ComponentName> {
     private _body: ComponentDraft = {};
@@ -129,6 +149,18 @@ class Component<Type extends ComponentName = ComponentName> {
     }
 
     getJSON(): ComponentPayload<Type> {
+        const keys: (keyof typeof this._body)[] = [...ComponentRequiredKeys[this._type]];
+        const { style } = this._body;
+        if (this._type === "button" && style !== undefined) {
+            if (style === MSG_ButtonStyle.link) keys.push("url");
+            else if (style === MSG_ButtonStyle.premium) keys.push("sku_id");
+            else keys.push("custom_id");
+        }
+        if (this._type === "menu_action_item") keys.push(style === MenuActionItemStyle.link ? "url" : "custom_id");
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for Component.", {
+            "need": keys
+        });
+
         this.validate();
         return structuredClone({ ...this._body, "type": ComponentType[this._type] }) as ComponentPayload<Type>;
     }

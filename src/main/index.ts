@@ -9,12 +9,9 @@ import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import Gateway, { setGateway } from "../gateway/index.js";
 import { GatewayIntentBits } from "../gateway/intent.js";
 import BitWise from "../lib/bitwise.js";
-import { setCacheTime } from "../lib/cache.js";
 import data from "../lib/data.js";
 import EventEmitter from "../lib/eventEmitter.js";
-import type { USR_PresenceUpdateData } from "../users/types.js";
-
-export type { GAT_ReadyData, USR_PresenceUpdateData };
+import { globals } from "../lib/global.js";
 
 export type AxiniteConfig = {
     "token": string;
@@ -24,11 +21,10 @@ export type AxiniteConfig = {
     "intents"?: (keyof typeof GatewayIntentBits)[] | number;
     "shardCount"?: number | "auto";
     "cacheTime"?: number;
+    "ignoreInteractionError"?: boolean;
 };
 
 type RegisteredCommand = { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> };
-
-let commandSync = Promise.resolve();
 
 export default class Axinite {
     private readonly _identifyBuckets = new Map<number, Promise<number>>();
@@ -38,18 +34,21 @@ export default class Axinite {
     private readonly _modalHandlers = new Map<string, CMD_ModalHandler>();
     private readonly _componentHandlers = new Map<string, CMD_ComponentHandler<any>>();
     private readonly _autocompleteHandlers = new Map<string | undefined, Map<string, CMD_AutocompleteHandler>>();
-    private _dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>({
-        INTERACTION_CREATE: error => console.error("Discord interaction handler failed.", error)
-    });
+    private readonly _dispatchEventEmitter: EventEmitter<GAT_DispatchEvents>;
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
 
+    private readonly config: AxiniteConfig;
     private readonly _rest: REST;
 
-    constructor(private config: AxiniteConfig) {
-        this._rest = new REST(config.token, config.appId, config.tokenType, config.apiVersion);
+    constructor(config: AxiniteConfig) {
+        const defaults = globals.config;
+        const { appId, token, tokenType = defaults.tokenType, apiVersion = defaults.apiVersion, intents = defaults.intents, shardCount = defaults.shardCount, cacheTime = defaults.cacheTime, ignoreInteractionError = defaults.ignoreInteractionError ?? false } = config;
+        this.config = { appId, token, tokenType, apiVersion, intents, shardCount, cacheTime, ignoreInteractionError };
+        this._rest = new REST(token, appId, tokenType, apiVersion);
+        globals.config = { tokenType, apiVersion, intents: Array.isArray(intents) ? [...intents] : intents, shardCount, cacheTime, ignoreInteractionError };
         setRest(this._rest);
-        setCacheTime(config.cacheTime);
 
+        this._dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>(ignoreInteractionError ? { INTERACTION_CREATE: () => { } } : undefined);
         this._dispatchEventEmitter.addListener("INTERACTION_CREATE", interaction => runWithRest(this._rest, async () => {
             const interactionREST = new Interaction(interaction.id, interaction.token);
 
@@ -153,11 +152,11 @@ export default class Axinite {
     private async startLogin(handler?: (context: GAT_ReadyData) => void | Promise<void>): Promise<void> {
         const signal = this._loginController.signal;
         // Command syncs share the same cache file.
-        const sync = commandSync.then(() => {
+        const sync = globals.commandSync.then(() => {
             signal.throwIfAborted();
             return this.syncCommands();
         });
-        commandSync = sync.catch(() => { });
+        globals.commandSync = sync.catch(() => { });
 
         const cancelled = Promise.withResolvers<never>();
         const onAbort = () => cancelled.reject(signal.reason);

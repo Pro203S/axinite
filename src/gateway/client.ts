@@ -1,9 +1,11 @@
 import { getGateway } from "./index.js";
 import type { GAT_DispatchEvents, GAT_RateLimitedData, GAT_SendEvents } from "../api/gateway.js";
 import type { GLD_MembersChunkData, GLD_SoundboardSound } from "../guilds/types.js";
-import type { USR_PresenceUpdateData } from "../main/index.js";
 import type { CNL_ChannelInfoData, CNL_ChannelInfoField } from "../channels/types.js";
 import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
+import { globals } from "../lib/global.js";
+import type { USR_PresenceUpdateData } from "../users/types.js";
+import type Presence from "../users/presence.js";
 
 // Update Voice State는 voice/voice.ts에 구현
 
@@ -15,8 +17,6 @@ type GetGuildMembersOptions = Partial<{
 }>;
 
 const gatewayRequestTimeout = 30_000;
-// CHANNEL_INFO has no request ID. Only send one request per guild at a time.
-const channelInfoRequests = new WeakMap<ReturnType<typeof getGateway>, Map<string, Promise<CNL_ChannelInfoData>>>();
 
 function requestDispatch<Event extends keyof GAT_DispatchEvents, Result>(gateway: ReturnType<typeof getGateway>, event: Event, payload: GAT_SendEvents, collect: (data: GAT_DispatchEvents[Event][0]) => Result | undefined, timeoutMessage: string): Promise<Result> {
     return new Promise((resolve, reject) => {
@@ -63,8 +63,9 @@ function requestDispatch<Event extends keyof GAT_DispatchEvents, Result>(gateway
 }
 
 const Client = {
-    setPresence(data: USR_PresenceUpdateData) {
+    setPresence(presence: Presence) {
         const g = getGateway();
+        const data = presence.getJSON();
 
         const { status, since = status === "idle" ? Date.now() : null, afk, activities } = data;
         g.send({
@@ -126,6 +127,8 @@ const Client = {
 
     async getChannelInfo<const Fields extends readonly CNL_ChannelInfoField[]>(guild_id: string, fields: Fields): Promise<CNL_ChannelInfoData<Fields>["channels"]> {
         const g = getGateway();
+        // CHANNEL_INFO has no request ID. Only send one request per guild at a time.
+        const { channelInfoRequests } = globals;
         const requests = channelInfoRequests.get(g) ?? new Map<string, Promise<CNL_ChannelInfoData>>();
         channelInfoRequests.set(g, requests);
         const requestedFields = [...new Set(fields)];

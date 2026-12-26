@@ -1,4 +1,6 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import BitWise from "../../lib/bitwise.js";
+import { IncludesKeys } from "../../lib/typeCheck.js";
 import { PermissionBits } from "./../permissions.js";
 import type { CMD_CreateGlobalApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
@@ -57,6 +59,11 @@ export default class EntryPointCommand {
     }
 
     getJSON(): CMD_CreateGlobalApplicationCommandBody<4> {
+        const keys = ["name", "description", "handler"] satisfies (keyof typeof this._body)[];
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for EntryPointCommand.", {
+            "need": keys
+        });
+
         return this._body as CMD_CreateGlobalApplicationCommandBody<4>;
     }
 }

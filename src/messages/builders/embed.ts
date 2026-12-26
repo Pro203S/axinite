@@ -1,6 +1,8 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import BitWise from "../../lib/bitwise.js";
 import { colorToNum, type Color } from "../../lib/color.js";
-import type { MSG_Embed } from "../types.js";
+import { IncludesKeys } from "../../lib/typeCheck.js";
+import type { MSG_Embed, MSG_EmbedImage } from "../types.js";
 
 const EmbedFlags = {
     "CONTAINS_EXPLICIT_CONTENT": 1 << 4,
@@ -103,6 +105,35 @@ export default class Embed {
     }
 
     getJSON() {
+        const { footer, author, image, thumbnail, fields } = this._body;
+        if (footer !== undefined) {
+            const keys = ["text"] satisfies (keyof typeof footer)[];
+            if (!IncludesKeys(footer, keys)) throw new AxiniteTypeError("Missing required properties for Embed footer.", {
+                "need": keys
+            });
+        }
+        if (author !== undefined) {
+            const keys = ["name"] satisfies (keyof typeof author)[];
+            if (!IncludesKeys(author, keys)) throw new AxiniteTypeError("Missing required properties for Embed author.", {
+                "need": keys
+            });
+        }
+
+        const mediaKeys = ["url"] satisfies (keyof MSG_EmbedImage)[];
+        if (image !== undefined && !IncludesKeys(image, mediaKeys)) throw new AxiniteTypeError("Missing required properties for Embed image.", {
+            "need": mediaKeys
+        });
+        if (thumbnail !== undefined && !IncludesKeys(thumbnail, mediaKeys)) throw new AxiniteTypeError("Missing required properties for Embed thumbnail.", {
+            "need": mediaKeys
+        });
+
+        for (const field of fields ?? []) {
+            const keys = ["name", "value"] satisfies (keyof typeof field)[];
+            if (!IncludesKeys(field, keys)) throw new AxiniteTypeError("Missing required properties for Embed field.", {
+                "need": keys
+            });
+        }
+
         return this._body;
     }
 }

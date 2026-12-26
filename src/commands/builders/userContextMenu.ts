@@ -1,4 +1,6 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import BitWise from "../../lib/bitwise.js";
+import { IncludesKeys } from "../../lib/typeCheck.js";
 import { PermissionBits } from "./../permissions.js";
 import type { CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
@@ -42,6 +44,11 @@ export default class UserContextMenuCommand {
     }
 
     getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2> {
+        const keys = ["name"] satisfies (keyof typeof this._body)[];
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for UserContextMenu.", {
+            "need": keys
+        });
+
         return this._body as typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<2> : CMD_CreateGuildApplicationCommandBody<2>;
     }
 }

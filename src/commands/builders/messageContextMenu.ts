@@ -1,4 +1,6 @@
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import BitWise from "../../lib/bitwise.js";
+import { IncludesKeys } from "../../lib/typeCheck.js";
 import { PermissionBits } from "./../permissions.js";
 import type { CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
@@ -23,7 +25,7 @@ export default class MessageContextMenuCommand {
         this._body.nsfw = nsfw ?? false;
         return this;
     }
-    
+
     integrationTypes(data: ("user_install" | "guild_install")[]): typeof this {
         //@ts-ignore 난 나를 믿어
         this._body.integration_types = data.map(v => v === "user_install" ? 1 : 0);
@@ -42,6 +44,11 @@ export default class MessageContextMenuCommand {
     }
 
     getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<3> : CMD_CreateGuildApplicationCommandBody<3> {
+        const keys = ["name"] satisfies (keyof typeof this._body)[];
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for MessageContextMenu.", {
+            "need": keys
+        });
+
         return this._body as typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<3> : CMD_CreateGuildApplicationCommandBody<3>;
     }
 }

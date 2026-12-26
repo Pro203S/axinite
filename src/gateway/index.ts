@@ -5,16 +5,15 @@ import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
 import AxiniteRESTError from "../errors/AxiniteRESTError.js";
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import EventEmitter from "../lib/eventEmitter.js";
+import { globals } from "../lib/global.js";
 import Shard from "./shard.js";
 import { encodeGatewayPayload } from "./socket.js";
 
 const identifyInterval = 5_000;
 const guildMembersInterval = 30_000;
-const gateways = new Map<REST, Gateway>();
-const queuedGuildMemberRequests = new Set<string>();
-const guildMemberCooldowns = new Map<string, { retryAt: number; timer: NodeJS.Timeout }>();
 
 function setGuildMemberCooldown(key: string, delay: number): void {
+    const { guildMemberCooldowns } = globals;
     const retryAt = performance.now() + delay;
     const current = guildMemberCooldowns.get(key);
     if (current && current.retryAt >= retryAt) return;
@@ -27,6 +26,7 @@ function setGuildMemberCooldown(key: string, delay: number): void {
 export function setGateway(gateway: Gateway): void {
     gateway.signal.throwIfAborted();
     const rest = getRest();
+    const { gateways } = globals;
     gateways.delete(rest);
     gateways.set(rest, gateway);
     gateway.signal.addEventListener("abort", () => {
@@ -36,6 +36,7 @@ export function setGateway(gateway: Gateway): void {
 
 export function getGateway(): Gateway {
     const rest = getScopedRest();
+    const { gateways } = globals;
     const gateway = rest ? gateways.get(rest) : Array.from(gateways.values()).at(-1);
     if (!gateway || gateway.signal.aborted) throw new AxiniteGatewayError("Gateway is not connected.");
     return gateway;
@@ -109,6 +110,7 @@ export default class Gateway {
     }
 
     private sendFullGuildMemberRequest(shard: Shard, guildId: string, payload: string): void {
+        const { guildMemberCooldowns, queuedGuildMemberRequests } = globals;
         const key = `${this._rest.applicationId}:${guildId}`;
         if (queuedGuildMemberRequests.has(key)) throw new AxiniteGatewayError(`A full Discord Gateway member request for guild ${guildId} is already queued.`);
 

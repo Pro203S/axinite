@@ -1,3 +1,5 @@
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
+import { IncludesKeys } from "../lib/typeCheck.js";
 import { PresenceActivity } from "./presenceActivity.js";
 import type { USR_PresenceStatus, USR_PresenceUpdateActivity, USR_PresenceUpdateData } from "./types.js";
 
@@ -8,6 +10,7 @@ export default class Presence {
 
     afk(status: boolean = true) {
         this._data.afk = status;
+        return this;
     }
 
     since(date: Date): this;
@@ -40,5 +43,14 @@ export default class Presence {
         }
 
         return this;
+    }
+
+    getJSON() {
+        const keys = ["activities", "afk", "status"] satisfies (keyof USR_PresenceUpdateData)[];
+        if (!IncludesKeys(this._data, keys)) throw new AxiniteTypeError("Missing required properties for Presence.", {
+            "need": keys
+        });
+
+        return this._data as USR_PresenceUpdateData;
     }
 }

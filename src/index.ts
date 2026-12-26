@@ -31,6 +31,7 @@ export { default as AxiniteError } from './errors/AxiniteError.js';
 export { default as AxiniteTypeError } from './errors/AxiniteTypeError.js';
 export { default as AxiniteRESTError } from './errors/AxiniteRESTError.js';
 export { default as AxiniteGatewayError } from './errors/AxiniteGatewayError.js';
+export { default as Presence } from './users/presence.js';
 export { GatewayIntentBits, GatewayAllIntents } from './gateway/intent.js';
 export { PermissionBits, AllPermissions } from './commands/permissions.js';
 export { default as BitWise } from './lib/bitwise.js';

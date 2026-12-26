@@ -1,4 +1,5 @@
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
+import { IncludesKeys } from "../lib/typeCheck.js";
 import type { USR_PresenceUpdateActivity } from "./types.js";
 
 export class PresenceActivity {
@@ -7,10 +8,11 @@ export class PresenceActivity {
     constructor() { };
 
     getJSON() {
-        const { name, type } = this._data;
-        const need = [!name ? "name" : undefined, type == null ? "type" : undefined].filter(field => field !== undefined);
-        if (need.length) throw new AxiniteTypeError("Presence activities require a name and type.", { need });
-        
+        const keys = ["name", "type"] satisfies (keyof typeof this._data)[];
+        if (!IncludesKeys(this._data, keys) || !this._data.name || this._data.type == null) throw new AxiniteTypeError("Missing required properties for PresenceActivity.", {
+            "need": keys
+        });
+
         return this._data as USR_PresenceUpdateActivity;
     }
 };

@@ -1,26 +1,15 @@
+import { globals, type CacheEntry } from "./global.js";
+
 const defaultCacheTime = 2 * 60 * 60;
 const maxTimerDelay = 2_147_483_647;
 
-type CacheEntry = {
-    value: unknown;
-    expiresAt: number;
-    timer?: ReturnType<typeof setTimeout>;
-};
-
-const cacheMap = new Map<string, CacheEntry>();
-let cacheTime = defaultCacheTime;
-
-export function setCacheTime(seconds = defaultCacheTime): void {
-    cacheTime = Number.isFinite(seconds) ? Math.max(0, seconds) : defaultCacheTime;
-}
-
 function deleteEntry(key: string): boolean {
-    clearTimeout(cacheMap.get(key)?.timer);
-    return cacheMap.delete(key);
+    clearTimeout(globals.cacheEntries.get(key)?.timer);
+    return globals.cacheEntries.delete(key);
 }
 
 function getEntry(key: string): CacheEntry | undefined {
-    const entry = cacheMap.get(key);
+    const entry = globals.cacheEntries.get(key);
     if (entry && entry.expiresAt <= performance.now()) {
         deleteEntry(key);
         return undefined;
@@ -37,6 +26,8 @@ export const CacheStorage = {
     },
     set(key: string, value: unknown): void {
         deleteEntry(key);
+        const seconds = globals.config.cacheTime ?? defaultCacheTime;
+        const cacheTime = Number.isFinite(seconds) ? Math.max(0, seconds) : defaultCacheTime;
         if (cacheTime === 0) return;
 
         const entry: CacheEntry = { value, expiresAt: performance.now() + cacheTime * 1000 };
@@ -49,12 +40,12 @@ export const CacheStorage = {
             entry.timer = setTimeout(expire, Math.ceil(Math.min(remaining, maxTimerDelay))).unref();
         };
 
-        cacheMap.set(key, entry);
+        globals.cacheEntries.set(key, entry);
         expire();
     },
     delete: deleteEntry,
     deleteStartsWith(key: string) {
-        for (const mKey of cacheMap.keys()) {
+        for (const mKey of globals.cacheEntries.keys()) {
             if (!mKey.startsWith(key)) continue;
             deleteEntry(mKey);
         }
