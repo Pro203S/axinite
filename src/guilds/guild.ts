@@ -1,6 +1,23 @@
-import { getRest } from "../api/REST.js";
-import { CacheStorage } from "../lib/cache.js";
+import { getRest, type default as REST } from "../api/REST.js";
+import CacheMap from "../cache/map.js";
 import type { GLD_Preview, GLD_Guild, GLD_GuildModifyData } from "./types.js";
+
+type GuildCache = { data: CacheMap<string, GLD_Guild>; previews: CacheMap<string, GLD_Preview> };
+
+let guildCaches = new WeakMap<REST, GuildCache>();
+
+export function getGuildCache(rest: REST): GuildCache {
+    let cache = guildCaches.get(rest);
+    if (!cache) {
+        cache = { data: new CacheMap(), previews: new CacheMap() };
+        guildCaches.set(rest, cache);
+    }
+    return cache;
+}
+
+export function clearGuildCache(): void {
+    guildCaches = new WeakMap();
+}
 
 export default class Guild {
     private _data!: GLD_Guild;
@@ -12,26 +29,24 @@ export default class Guild {
     }
 
     async preview(): Promise<GLD_Preview> {
-        const key = `guilds_${this._data.id}_preview`;
-        if (CacheStorage.has(key)) return CacheStorage.get(key);
-
-        const r = await getRest().get(`/guilds/${this._data.id}/preview`);
-        
-        CacheStorage.set(key, r);
-        return r;
+        const rest = getRest();
+        const id = this._data.id;
+        return getGuildCache(rest).previews.getOrLoad(id, () => rest.get<GLD_Preview>(`/guilds/${id}/preview`, { doNotCache: true }));
     }
 
     async modify(data: GLD_GuildModifyData, reason?: string): Promise<this> {
-        const key = `guilds_${this._data.id}`;
-
-        const r = await getRest().patch<GLD_Guild>(`/guilds/${this._data.id}`, {
+        const rest = getRest();
+        const cache = getGuildCache(rest);
+        const id = this._data.id;
+        const r = await rest.patch<GLD_Guild>(`/guilds/${id}`, {
             "body": data,
             "headers": reason ? {
                 "X-Audit-Log-Reason": reason
             } : {}
         });
-        CacheStorage.set(key, r);
-        
+        cache.data.set(id, Promise.resolve(r));
+        cache.previews.delete(id);
+
         this._data = r;
         return this;
     }

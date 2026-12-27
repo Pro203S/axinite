@@ -21,8 +21,10 @@ export type AxiniteConfig = {
     "appId": string;
     "intents"?: (keyof typeof GatewayIntentBits)[] | number;
     "shardCount"?: number | "auto";
-    "cacheTime"?: number;
     "ignoreInteractionError"?: boolean;
+    "cacheTtl"?: number;
+    "cacheMax"?: number;
+    "cacheTime"?: number;
 };
 
 type RegisteredCommand = { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> };
@@ -43,10 +45,21 @@ export default class Axinite {
 
     constructor(config: AxiniteConfig) {
         const defaults = globals.config;
-        const { appId, token, tokenType = defaults.tokenType, apiVersion = defaults.apiVersion, intents = defaults.intents, shardCount = defaults.shardCount, cacheTime = defaults.cacheTime, ignoreInteractionError = defaults.ignoreInteractionError ?? false } = config;
-        this.config = { appId, token, tokenType, apiVersion, intents, shardCount, cacheTime, ignoreInteractionError };
+        const {
+            appId,
+            token,
+            tokenType = defaults.tokenType,
+            apiVersion = defaults.apiVersion,
+            intents = defaults.intents,
+            shardCount = defaults.shardCount,
+            cacheMax = defaults.cacheMax,
+            cacheTtl = defaults.cacheTtl,
+            cacheTime = defaults.cacheTime,
+            ignoreInteractionError = defaults.ignoreInteractionError ?? false
+        } = config;
+        this.config = { appId, token, tokenType, apiVersion, intents, shardCount, cacheTtl, cacheMax, cacheTime, ignoreInteractionError };
         this._rest = new REST(token, appId, tokenType, apiVersion);
-        globals.config = { tokenType, apiVersion, intents: Array.isArray(intents) ? [...intents] : intents, shardCount, cacheTime, ignoreInteractionError };
+        globals.config = { tokenType, apiVersion, intents: Array.isArray(intents) ? [...intents] : intents, shardCount, cacheMax, cacheTtl, cacheTime, ignoreInteractionError };
         setRest(this._rest);
 
         this._dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>(ignoreInteractionError ? { INTERACTION_CREATE: () => { } } : undefined);
