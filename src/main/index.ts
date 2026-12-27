@@ -16,6 +16,7 @@ import { globals } from "../lib/global.js";
 export type AxiniteConfig = {
     "token": string;
     "tokenType"?: string;
+    "publicKey"?: string;
     "apiVersion"?: number;
     "appId": string;
     "intents"?: (keyof typeof GatewayIntentBits)[] | number;

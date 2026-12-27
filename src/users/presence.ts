@@ -40,7 +40,10 @@ export default class Presence {
             const activity = new PresenceActivity();
             
             this._data.activities.push(data(activity).getJSON());
+            return this;
         }
+
+        this._data.activities.push(data);
 
         return this;
     }
