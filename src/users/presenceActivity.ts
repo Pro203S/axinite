@@ -7,6 +7,8 @@ export class PresenceActivity {
 
     constructor() { };
 
+    
+
     getJSON() {
         const keys = ["name", "type"] satisfies (keyof typeof this._data)[];
         if (!IncludesKeys(this._data, keys) || !this._data.name || this._data.type == null) throw new AxiniteTypeError("Missing required properties for PresenceActivity.", {
