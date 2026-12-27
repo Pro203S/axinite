@@ -29,8 +29,9 @@ npm i axinite
 |appId|string|Discord 봇의 애플리케이션 ID입니다.|
 |intents|?\(number \| [GatewayIntentBits](#gateway-intent)[]\)|봇의 Intent입니다. 기본값은 `0`입니다.|
 |shardCount|?\(number \| `"auto"`\)|봇의 샤드 수입니다. 자세한 사항은 [Discord 공식 문서](https://docs.discord.com/developers/events/gateway#sharding)를 참고해주세요. 기본값은 `"auto"`입니다.|
-|cacheTime|?number|fetch한 데이터를 캐시할 길이(초)입니다. 기본값은 `7200`(2시간)입니다.|
 |ignoreInteractionError|?boolean|`true`이면 Interaction 처리 중 발생한 오류를 무시합니다. 기본값은 `false`입니다.|
+|cacheTtl|?number|캐시의 만료 시간입니다.|
+|cacheMax|?number|캐시 저장소에 최대로 저장할 수 있는 갯수입니다.|
 
 코드 예시:
 ```typescript
@@ -40,8 +41,7 @@ import Axinite, { type AxiniteConfig } from "axinite";
 // Axinite 설정 정의
 const config: AxiniteConfig = {
     "appId": "643945264868098049",
-    "token": "Y0u4.D1sC04d.B0t.T0k3N",
-    "ignoreInteractionError": true
+    "token": "Y0u4.D1sC04d.B0t.T0k3N"
 }
 
 // Axinite 인스턴스 생성
