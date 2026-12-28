@@ -45,7 +45,7 @@ export default class MessageContextMenuCommand {
 
     getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<3> : CMD_CreateGuildApplicationCommandBody<3> {
         const keys = ["name"] satisfies (keyof typeof this._body)[];
-        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for MessageContextMenu.", {
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError(`Missing required properties for ${this.constructor.name}.`, {
             "need": keys
         });
 

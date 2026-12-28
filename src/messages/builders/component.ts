@@ -157,7 +157,7 @@ class Component<Type extends ComponentName = ComponentName> {
             else keys.push("custom_id");
         }
         if (this._type === "menu_action_item") keys.push(style === MenuActionItemStyle.link ? "url" : "custom_id");
-        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for Component.", {
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError(`Missing required properties for ${this.constructor.name}.`, {
             "need": keys
         });
 

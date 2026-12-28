@@ -60,7 +60,7 @@ export default class EntryPointCommand {
 
     getJSON(): CMD_CreateGlobalApplicationCommandBody<4> {
         const keys = ["name", "description", "handler"] satisfies (keyof typeof this._body)[];
-        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for EntryPointCommand.", {
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError(`Missing required properties for ${this.constructor.name}.`, {
             "need": keys
         });
 

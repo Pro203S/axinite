@@ -131,7 +131,7 @@ class ModalComponent<Type extends ModalName = ModalName> {
 
     getJSON(): ModalPayload<Type> {
         const keys = ModalRequiredKeys[this._type] satisfies (keyof typeof this._body)[];
-        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for ModalComponent.", {
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError(`Missing required properties for ${this.constructor.name}.`, {
             "need": keys
         });
 

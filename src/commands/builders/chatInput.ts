@@ -80,7 +80,7 @@ export default class ChatInputCommand {
 
     getJSON(): typeof this.guildId extends undefined ? CMD_CreateGlobalApplicationCommandBody<1> : CMD_CreateGuildApplicationCommandBody<1> {
         const keys = ["name", "description"] satisfies (keyof typeof this._body)[];
-        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError("Missing required properties for ChatInputCommand.", {
+        if (!IncludesKeys(this._body, keys)) throw new AxiniteTypeError(`Missing required properties for ${this.constructor.name}.`, {
             "need": keys
         });
 

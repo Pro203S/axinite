@@ -16,9 +16,15 @@ export default class Presence {
     since(date: Date): this;
     /** in milliseconds */
     since(unix: number): this;
-    since(data: Date | number) {
+    since(data: null): this;
+    since(data: Date | number | null) {
         if (typeof data === "number") {
             this._data.since = data;
+            return this;
+        }
+
+        if (!data) {
+            this._data.since = null;
             return this;
         }
 
@@ -31,26 +37,18 @@ export default class Presence {
         return this;
     }
 
-    activity(data: USR_PresenceUpdateActivity): this
-    activity(cb: (activity: PresenceActivity) => PresenceActivity): this
-    activity(data: USR_PresenceUpdateActivity | ((activity: PresenceActivity) => PresenceActivity)) {
+    activity(cb: (activity: PresenceActivity) => PresenceActivity): this {
         if (!this._data.activities) this._data.activities = [];
 
-        if (typeof data === "function") {
-            const activity = new PresenceActivity();
-            
-            this._data.activities.push(data(activity).getJSON());
-            return this;
-        }
+        const activity = new PresenceActivity();
 
-        this._data.activities.push(data);
-
+        this._data.activities.push(cb(activity).getJSON());
         return this;
     }
 
     getJSON() {
         const keys = ["activities", "afk", "status"] satisfies (keyof USR_PresenceUpdateData)[];
-        if (!IncludesKeys(this._data, keys)) throw new AxiniteTypeError("Missing required properties for Presence.", {
+        if (!IncludesKeys(this._data, keys)) throw new AxiniteTypeError(`Missing required properties for ${this.constructor.name}.`, {
             "need": keys
         });
 

@@ -14,6 +14,6 @@ new Axinite(config)
     )
     .login(async ({ user }) => {
         console.log(`logged in as ${user.global_name ?? user.username}#${user.discriminator}`);
-        const channels = await Client.getChannelInfo("1478551678104899705", ["voice_start_time"]);
+
         
     });
