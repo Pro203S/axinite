@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { GAT_AuthenticatePayload, GAT_ControlEvents, GAT_DispatchPayload, GAT_ReadyData, GAT_ReceiveEvents } from "../api/gateway.js";
+import type { GAT_AuthenticatePayload, GAT_ControlEvents, GAT_DispatchPayload, GAT_ReadyData, GAT_ReceiveEvents } from "./types.js";
 import AxiniteError from "../errors/AxiniteError.js";
 import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
 import type EventEmitter from "../lib/eventEmitter.js";

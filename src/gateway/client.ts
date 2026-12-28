@@ -1,5 +1,5 @@
 import { getGateway } from "./index.js";
-import type { GAT_DispatchEvents, GAT_RateLimitedData, GAT_SendEvents } from "../api/gateway.js";
+import type { GAT_DispatchEvents, GAT_RateLimitedData, GAT_SendEvents } from "./types.js";
 import type { GLD_MembersChunkData, GLD_SoundboardSound } from "../guilds/types.js";
 import type { CNL_ChannelInfoData, CNL_ChannelInfoField } from "../channels/types.js";
 import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";

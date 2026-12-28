@@ -3,7 +3,7 @@ import type {
     GAT_AutocompleteInteraction,
     GAT_AutocompleteInteractionResponse, GAT_CommandPermissionsUpdateData, GAT_Interaction,
     GAT_LaunchActivityInteractionResponse, GAT_MessageComponentInteraction, GAT_MessageInteractableComponents, GAT_ModalSubmitInteraction, GAT_ResolvedData
-} from "../api/gateway.js";
+} from "../gateway/types.js";
 import type { CNL_ChannelType } from "../channels/types.js";
 import type { Locale } from "../types.js";
 import type ChatInputCommand from "./builders/chatInput.js";

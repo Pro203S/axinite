@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { getRest, getScopedRest, runWithRest, type default as REST } from "../api/REST.js";
-import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_DispatchPayload, GAT_SendEvents, GET_GatewayBot } from "../api/gateway.js";
+import type { GAT_ControlEvents, GAT_DispatchEvents, GAT_DispatchPayload, GAT_SendEvents, GET_GatewayBot } from "./types.js";
 import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
 import AxiniteRESTError from "../errors/AxiniteRESTError.js";
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";

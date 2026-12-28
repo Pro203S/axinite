@@ -1,4 +1,4 @@
-import { GAT_InteractionResponseTypeMap, type GAT_DeferredUpdateMessageInteractionResponse, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_MessageInteractionResponseData, type GAT_ModalInteractionResponseData, type GAT_UpdateMessageInteractionResponse } from "../api/gateway.js";
+import { GAT_InteractionResponseTypeMap, type GAT_DeferredUpdateMessageInteractionResponse, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_MessageInteractionResponseData, type GAT_ModalInteractionResponseData, type GAT_UpdateMessageInteractionResponse } from "../gateway/types.js";
 import { getRest } from "../api/REST.js";
 import { resolveComponent, type ComponentInput } from "../messages/builders/componentFields.js";
 import type Embed from "../messages/builders/embed.js";

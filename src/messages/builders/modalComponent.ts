@@ -1,5 +1,5 @@
 import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
-import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../api/gateway.js";
+import { GAT_MessageComponentTypeMap as DiscordComponentType } from "../../gateway/types.js";
 import { IncludesKeys } from "../../lib/typeCheck.js";
 import type { MSG_ModalComponent, MSG_Select } from "../types.js";
 import {

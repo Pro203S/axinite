@@ -1,4 +1,4 @@
-import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageInteractableComponents, type GAT_ReadyData } from "../api/gateway.js";
+import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageInteractableComponents, type GAT_ReadyData } from "../gateway/types.js";
 import REST, { getRest, runWithRest, setRest } from "../api/REST.js";
 import Interaction, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";

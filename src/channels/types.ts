@@ -1,4 +1,4 @@
-import type { GAT_Application } from "../api/gateway.js";
+import type { GAT_Application } from "../gateway/types.js";
 import type { GLD_Emoji, GLD_Member } from "../guilds/types.js";
 import type { USR_Presence, USR_User } from "../users/types.js";
 

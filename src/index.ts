@@ -7,11 +7,11 @@ export type {
     GAT_DeferredUpdateMessageInteractionResponse, GAT_InteractionCallbackResponse, GAT_InteractionResponse, GAT_LaunchActivityInteractionResponse,
     GAT_MessageInteractionResponse, GAT_MessageInteractionResponseData, GAT_ModalInteractionResponse, GAT_PongInteractionResponse,
     GAT_UpdateMessageInteractionResponse
-} from './api/gateway.js';
+} from './gateway/types.js';
 
 export {
     GAT_MessageComponentTypeMap as MessageComponentType,
-} from './api/gateway.js';
+} from './gateway/types.js';
 
 export {
     MSG_ButtonStyle as ButtonStyle

@@ -1,4 +1,4 @@
-import type { GAT_Application, GAT_ResolvedData } from "../api/gateway.js";
+import type { GAT_Application, GAT_ResolvedData } from "../gateway/types.js";
 import type { CNL_ChannelType, CNL_Thread } from "../channels/types.js";
 import type { CMD_AttachmentFileType } from "../commands/types.js";
 import type { GLD_Emoji, GLD_Member, GLD_Sticker } from "../guilds/types.js";
