@@ -14,8 +14,8 @@ const Guilds = {
         const rest = getScopedRest() ?? globals.currentRest;
         if (!rest) return;
         const cache = getGuildCache(rest);
-        cache.data.delete(id);
-        cache.previews.delete(id);
+        cache.data.remove(id);
+        cache.previews.remove(id);
     },
 
     removeCacheAll() {

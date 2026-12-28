@@ -1,7 +1,7 @@
-import AxiniteTypeError from "../errors/AxiniteTypeError.js";
-import { IncludesKeys } from "../lib/typeCheck.js";
-import { PresenceActivity } from "./presenceActivity.js";
-import type { USR_PresenceStatus, USR_PresenceUpdateActivity, USR_PresenceUpdateData } from "./types.js";
+import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
+import { IncludesKeys } from "../../lib/typeCheck.js";
+import PresenceActivity from "./presenceActivity.js";
+import type { USR_PresenceStatus, USR_PresenceUpdateActivity, USR_PresenceUpdateData } from "../types.js";
 
 export default class Presence {
     private _data: Partial<USR_PresenceUpdateData> = {};

@@ -1,5 +1,5 @@
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
-import { globals } from "../lib/global.js";
+import { globals } from "./global.js";
 
 type Wrapper<V> = {
     data: V;
@@ -19,6 +19,7 @@ const MAX_TIMER_DELAY = 2_147_483_647;
 
 export default class CacheStorage<K, V> {
     private readonly _map = new Map<K, Wrapper<V>>();
+    private readonly _pending = new Map<K, Promise<V>>();
     private readonly _ttl: number;
     private readonly _max: number;
     private _count = 0;
@@ -46,21 +47,38 @@ export default class CacheStorage<K, V> {
         if (oldest) this.remove(oldest[0]);
     }
 
-    private _getEntry(key: K): Wrapper<V> | undefined {
+    private _getEntry(key: K, touch = false): Wrapper<V> | undefined {
         const entry = this._map.get(key);
         if (entry?.expiresAt !== undefined && entry.expiresAt <= performance.now()) {
             this.remove(key);
             return undefined;
         }
+        if (entry && touch) {
+            this._map.delete(key);
+            this._map.set(key, entry);
+        }
         return entry;
     }
 
     get(key: K): V | undefined {
-        const entry = this._getEntry(key);
-        if (!entry) return undefined;
-        this._map.delete(key);
-        this._map.set(key, entry);
-        return entry.data;
+        return this._getEntry(key, true)?.data;
+    }
+
+    getOrLoad(key: K, load: () => Promise<V>): Promise<V> {
+        const entry = this._getEntry(key, true);
+        if (entry) return Promise.resolve(entry.data);
+
+        const pending = this._pending.get(key);
+        if (pending) return pending;
+
+        const request = Promise.resolve().then(load).then(value => {
+            if (this._pending.get(key) === request) this.set(key, value);
+            return value;
+        }).finally(() => {
+            if (this._pending.get(key) === request) this._pending.delete(key);
+        });
+        this._pending.set(key, request);
+        return request;
     }
 
     set(key: K, value: V, options?: CacheSetOptions): void {
@@ -90,6 +108,7 @@ export default class CacheStorage<K, V> {
     }
 
     remove(key: K): boolean {
+        this._pending.delete(key);
         const entry = this._map.get(key);
         if (!entry) return false;
         clearTimeout(entry.timeout);

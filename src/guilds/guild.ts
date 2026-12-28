@@ -1,15 +1,15 @@
 import { getRest, type default as REST } from "../api/REST.js";
-import CacheMap from "../cache/map.js";
+import CacheStorage from "../lib/cache.js";
 import type { GLD_Preview, GLD_Guild, GLD_GuildModifyData } from "./types.js";
 
-type GuildCache = { data: CacheMap<string, GLD_Guild>; previews: CacheMap<string, GLD_Preview> };
+type GuildCache = { data: CacheStorage<string, GLD_Guild>; previews: CacheStorage<string, GLD_Preview> };
 
 let guildCaches = new WeakMap<REST, GuildCache>();
 
 export function getGuildCache(rest: REST): GuildCache {
     let cache = guildCaches.get(rest);
     if (!cache) {
-        cache = { data: new CacheMap(), previews: new CacheMap() };
+        cache = { data: new CacheStorage(), previews: new CacheStorage() };
         guildCaches.set(rest, cache);
     }
     return cache;
@@ -44,8 +44,8 @@ export default class Guild {
                 "X-Audit-Log-Reason": reason
             } : {}
         });
-        cache.data.set(id, Promise.resolve(r));
-        cache.previews.delete(id);
+        cache.data.set(id, r);
+        cache.previews.remove(id);
 
         this._data = r;
         return this;

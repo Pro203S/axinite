@@ -4,8 +4,7 @@ import type { GLD_MembersChunkData, GLD_SoundboardSound } from "../guilds/types.
 import type { CNL_ChannelInfoData, CNL_ChannelInfoField } from "../channels/types.js";
 import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
 import { globals } from "../lib/global.js";
-import type { USR_PresenceUpdateData } from "../users/types.js";
-import type Presence from "../users/presence.js";
+import type Presence from "../users/builders/presence.js";
 
 // Update Voice State는 voice/voice.ts에 구현
 

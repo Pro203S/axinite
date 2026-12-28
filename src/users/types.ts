@@ -63,15 +63,26 @@ export type USR_PresenceUpdatePayload = Omit<USR_PresenceUpdateData, "since" | "
 };
 
 export const USR_ActivityType = {
-    "PLAYING": 0,
-    "STREAMING": 1,
-    "LISTENING": 2,
-    "WATCHING": 3,
-    "CUSTOM": 4,
-    "COMPETING": 5
+    "Playing": 0,
+    "Streaming": 1,
+    "Listening": 2,
+    "Watching": 3,
+    "Custom": 4,
+    "Competing": 5
 } as const;
 
 export type USR_ActivityTypeType = (typeof USR_ActivityType)[keyof typeof USR_ActivityType];
+
+export const USR_ActivityStatusDisplayType = {
+    /** Listening to Spotify */
+    "Name": 0,
+    /** Listening to Rick Astley */
+    "State": 1,
+    /** Listening to Never Gonna Give You Up */
+    "Details": 2
+} as const;
+
+export type USR_ActivityStatusDisplayTypeType = (typeof USR_ActivityStatusDisplayType)[keyof typeof USR_ActivityStatusDisplayType];
 
 export type USR_Activity = {
     "name": string;
