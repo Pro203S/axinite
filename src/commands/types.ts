@@ -10,7 +10,7 @@ import type ChatInputCommand from "./builders/chatInput.js";
 import type EntryPointCommand from "./builders/entryPoint.js";
 import type MessageContextMenuCommand from "./builders/messageContextMenu.js";
 import type UserContextMenuCommand from "./builders/userContextMenu.js";
-import type { default as Callback, AutocompleteCallback } from "./callback.js";
+import type { default as Callback, AutocompleteCallback, CommandCallback, ComponentCallback } from "./callback.js";
 
 export type CMD_ApplicationCommandType = keyof CMD_CommandFieldsByType;
 export type CMD_EntryPointCommandHandlerType = 1 | 2;
@@ -153,7 +153,7 @@ export type CMD_LaunchActivityResponse = GAT_LaunchActivityInteractionResponse;
 
 export type CMD_HandlerCallback<T extends CMD_CommandCreators> = (context: {
     interaction: GAT_ApplicationCommandInteraction<NonNullable<ReturnType<T["getJSON"]>["type"]>>;
-    callback: Callback
+    callback: CommandCallback
 }) => void;
 export type CMD_AutocompleteHandler = (context: {
     interaction: GAT_AutocompleteInteraction,
@@ -162,7 +162,7 @@ export type CMD_AutocompleteHandler = (context: {
 
 export type CMD_ComponentHandler<T extends keyof GAT_MessageInteractableComponents> = (context: {
     interaction: GAT_MessageComponentInteraction<T>,
-    callback: Callback
+    callback: ComponentCallback
 }) => void;
 
 export type CMD_ModalHandler = (context: {

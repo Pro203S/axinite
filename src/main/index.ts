@@ -1,6 +1,6 @@
 import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageInteractableComponents, type GAT_ReadyData } from "../gateway/types.js";
 import REST, { getRest, runWithRest, setRest } from "../api/REST.js";
-import Interaction, { AutocompleteCallback } from "../commands/callback.js";
+import Callback, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
 import type { CMD_ApplicationCommand, CMD_AutocompleteHandler, CMD_CommandCreators, CMD_ComponentHandler, CMD_CreateGlobalApplicationCommandBody, CMD_HandlerCallback, CMD_ModalHandler } from "../commands/types.js";
 import AxiniteGatewayError from "../errors/AxiniteGatewayError.js";
@@ -64,7 +64,8 @@ export default class Axinite {
 
         this._dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>(ignoreInteractionError ? { INTERACTION_CREATE: () => { } } : undefined);
         this._dispatchEventEmitter.addListener("INTERACTION_CREATE", interaction => runWithRest(this._rest, async () => {
-            const interactionREST = new Interaction(interaction.id, interaction.token);
+            const canUpdateComponentMessage = interaction.type === 3 || (interaction.type === 5 && interaction.message !== undefined);
+            const interactionREST = new Callback(interaction.id, interaction.token, canUpdateComponentMessage);
 
             // APPLICATION_COMMAND
             if (interaction.type === 2) {

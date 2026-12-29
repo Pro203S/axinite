@@ -25,7 +25,6 @@ export { default as ApplicationCommandOption } from './commands/option.js';
 export { default as Component } from './messages/builders/component.js';
 export { default as ModalComponent } from './messages/builders/modalComponent.js';
 export { default as Embed } from './messages/builders/embed.js';
-export { default as Guilds } from './guilds/guilds.js';
 export { default as Client } from './gateway/client.js';
 export { default as AxiniteError } from './errors/AxiniteError.js';
 export { default as AxiniteTypeError } from './errors/AxiniteTypeError.js';

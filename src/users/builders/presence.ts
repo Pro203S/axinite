@@ -47,10 +47,12 @@ export default class Presence {
     }
 
     getJSON() {
-        const keys = ["activities", "afk", "status"] satisfies (keyof USR_PresenceUpdateData)[];
+        const keys = ["afk", "status"] satisfies (keyof USR_PresenceUpdateData)[];
         if (!IncludesKeys(this._data, keys)) throw new AxiniteTypeError(`Missing required properties for ${this.constructor.name}.`, {
             "need": keys
         });
+
+        if (!this._data.activities) this._data.activities = [];
 
         return this._data as USR_PresenceUpdateData;
     }

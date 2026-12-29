@@ -143,7 +143,7 @@ new Axinite(config)
             await callback.message(`your name is ${interaction.member?.user?.username}`);
 
             // Edit replied message
-            await callback.edit({ "content": "i told your name before" });
+            await callback.message("blablabla");
 
             // Delete replied message
             await callback.delete();

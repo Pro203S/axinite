@@ -1,16 +1,31 @@
-import { GAT_InteractionResponseTypeMap, type GAT_DeferredUpdateMessageInteractionResponse, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_MessageInteractionResponseData, type GAT_ModalInteractionResponseData, type GAT_UpdateMessageInteractionResponse } from "../gateway/types.js";
+import { GAT_InteractionResponseTypeMap, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_MessageInteractionResponseData, type GAT_ModalInteractionResponseData } from "../gateway/types.js";
 import { getRest } from "../api/REST.js";
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import { resolveComponent, type ComponentInput } from "../messages/builders/componentFields.js";
 import type Embed from "../messages/builders/embed.js";
 import type { MSG_CreateMessageBody } from "../messages/types.js";
 import type { CMD_ApplicationCommandOptionChoice } from "./types.js";
 
+const EDITABLE_MESSAGE_FLAGS = (1 << 2) | (1 << 15); // SUPPRESS_EMBEDS and IS_COMPONENTS_V2
+
+type ResponseType = keyof typeof GAT_InteractionResponseTypeMap;
+type ResponseData<Type extends ResponseType> = GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[Type]>;
+type CommandResponseType = "message" | "defer_message" | "update_message" | "modal" | "launch_activity";
+type RawResponse<Allowed extends ResponseType> = { raw<Type extends Allowed>(type: Type, data: ResponseData<Type>): Promise<void> };
+type CallbackMethods = Pick<Callback, "message" | "embeds" | "defer" | "update" | "modal" | "launchActivity" | "original" | "delete">;
+
+export type CommandCallback = CallbackMethods & RawResponse<CommandResponseType>;
+export type ComponentCallback = CallbackMethods & Pick<Callback, "updateDeferred"> & RawResponse<CommandResponseType | "update_deferred_message">;
+
 export default class Callback {
     private readonly rest = getRest();
+    private _reply: boolean = false;
+    private _hasOriginal = false;
+    private _initialReply?: Promise<void>;
 
-    constructor(private id: string, private token: string) { }
+    constructor(private id: string, private token: string, private readonly canUpdateComponentMessage = false) { }
 
-    private async create<T extends keyof typeof GAT_InteractionResponseTypeMap>(type: T, data: GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[T]>) {
+    private async create(type: ResponseType, data: ResponseData<ResponseType>): Promise<void> {
         await this.rest.post<GAT_InteractionCallbackResponse>(
             `/interactions/${this.id}/${this.token}/callback`,
             {
@@ -20,61 +35,75 @@ export default class Callback {
                 }
             }
         );
+        this._reply = true;
+        this._hasOriginal = type === "message" || type === "defer_message" || type === "update_message" || type === "update_deferred_message";
     }
 
-    async raw<K extends keyof typeof GAT_InteractionResponseTypeMap>(type: K, data: GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[K]>) {
-        await this.create(type, data);
-        return;
+    async raw<Type extends ResponseType>(type: Type, data: ResponseData<Type>): Promise<void> {
+        if (this._initialReply) await this._initialReply;
+        if (this._reply) {
+            if (type !== "message" && type !== "update_message") throw new AxiniteTypeError(`The interaction already has an initial response. Cannot send ${type}.`);
+
+            const { tts: _tts, flags, ...body } = data as GAT_MessageInteractionResponseData;
+            const editableFlags = (flags ?? 0) & EDITABLE_MESSAGE_FLAGS;
+            return this.edit(editableFlags !== 0 || flags === 0 ? { ...body, flags: editableFlags } : body);
+        }
+
+        if (!this.canUpdateComponentMessage && (type === "update_message" || type === "update_deferred_message")) {
+            throw new AxiniteTypeError(`Cannot send ${type} as the initial response without a component message. Use message() or defer() first.`);
+        }
+
+        this._initialReply = this.create(type, data);
+        try {
+            await this._initialReply;
+        } finally {
+            this._initialReply = undefined;
+        }
     }
 
-    async message(content: string, options?: Omit<GAT_InteractionResponseData<4>, "content">) {
-        await this.create("message", {
+    async message(content: string, options?: Omit<GAT_InteractionResponseData<4>, "content">): Promise<void> {
+        return this.raw("message", {
             content,
             ...options
         });
-        return;
     }
 
-    async embeds(embeds: Embed | Embed[], options?: Omit<GAT_InteractionResponseData<4>, "embeds">) {
-        await this.create("message", {
+    async embeds(embeds: Embed | Embed[], options?: Omit<GAT_InteractionResponseData<4>, "embeds">): Promise<void> {
+        return this.raw("message", {
             "embeds": (Array.isArray(embeds) ? embeds : [embeds]).map(embed => embed.getJSON()),
             ...options
         });
-        return;
     }
 
     /**
      * Defers a new interaction response and shows a loading indicator.
-     * Call this within 3 seconds, then use `edit()` to complete the new response message.
+     * Call this within 3 seconds, then use `message()`, `embeds()` or `update()` to complete the response.
      * @param ephemeral Whether the new response is visible only to the invoking user.
      */
-    async defer(ephemeral?: boolean) {
-        await this.create("defer_message", {
+    async defer(ephemeral?: boolean): Promise<void> {
+        return this.raw("defer_message", {
             "flags": ephemeral ? 64 : 0
         });
-        return;
     }
 
     /**
      * Acknowledges a component interaction without showing a loading indicator.
-     * Call this within 3 seconds, then use `edit()` to update the message that contained the component.
+     * Call this within 3 seconds, then use `update()` to update the component's message.
      */
-    async updateDeferred() {
-        await this.create("update_deferred_message", null);
-        return;
+    async updateDeferred(): Promise<void> {
+        return this.raw("update_deferred_message", null);
     }
 
     /**
-     * Updates the message attached to a component interaction as the initial response.
-     * Use this when the update is ready within 3 seconds of receiving the interaction.
+     * Edits the original response after `message()`, `embeds()` or `defer()`.
+     * As an initial response, updates only a message attached to a component interaction.
      */
-    async update(data: GAT_MessageInteractionResponseData) {
-        await this.create("update_message", data);
-        return;
+    async update(data: GAT_MessageInteractionResponseData): Promise<void> {
+        return this.raw("update_message", data);
     }
 
     async modal(data: Omit<GAT_ModalInteractionResponseData, "components"> & { "components": readonly ComponentInput<GAT_ModalInteractionResponseData["components"][number]>[] }) {
-        await this.create("modal", {
+        await this.raw("modal", {
             ...data,
             "components": data.components.map(resolveComponent)
         });
@@ -82,23 +111,34 @@ export default class Callback {
     }
 
     async launchActivity() {
-        await this.create("launch_activity", null);
+        await this.raw("launch_activity", null);
         return;
     }
 
+    private async requireOriginal(): Promise<void> {
+        if (this._initialReply) await this._initialReply;
+        if (!this._hasOriginal) throw new AxiniteTypeError("This interaction has no original response message.");
+    }
+
+    /** Gets the original message after a message response or acknowledgement. */
     async original() {
+        await this.requireOriginal();
         return await this.rest.get(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`, { doNotCache: true });
     }
 
-    async edit(data: MSG_CreateMessageBody) {
+    private async edit(data: MSG_CreateMessageBody) {
+        await this.requireOriginal();
         await this.rest.patch(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`, {
             "body": data
         });
         return;
     }
 
+    /** Deletes the original message after a message response or acknowledgement. */
     async delete() {
+        await this.requireOriginal();
         await this.rest.delete(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`);
+        this._hasOriginal = false;
         return;
     }
 }

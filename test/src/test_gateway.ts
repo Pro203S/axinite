@@ -51,7 +51,7 @@ app.registerComponent("button", "ax_update", async ({ callback }) => {
 app.registerComponent("button", "ax_deferred_update", async ({ interaction, callback }) => {
     await checkDeferredUpdate(interaction, () => callback.raw("update_deferred_message", undefined));
     const content = "응답 지연 후 수정 완료";
-    await callback.edit({ content, "embeds": [], "components": [responseButtons] });
+    await callback.update({ content, "embeds": [], "components": [responseButtons] });
 
     const original = await callback.original();
     strictEqual(original?.content, content);
@@ -62,14 +62,14 @@ app.registerComponent("button", "ax_deferred_update_late", async ({ interaction,
     await sleep(3500);
 
     const content = "3.5초 뒤 수정 완료";
-    await callback.edit({ content, "embeds": [], "components": [responseButtons] });
+    await callback.update({ content, "embeds": [], "components": [responseButtons] });
 
     const original = await callback.original();
     strictEqual(original?.content, content);
 });
 
 app.registerComponent("button", "ax_delete", async ({ callback }) => {
-    await callback.raw("update_deferred_message", undefined);
+    await callback.updateDeferred();
     await callback.delete();
 });
 
@@ -97,7 +97,7 @@ app.registerCommand(nestedCommand, async ({ interaction, callback }) => {
     const resolved = Object.keys(interaction.data.resolved ?? {}).join(", ") || "없음";
     const content = [`resolved = ${resolved}`, ...fields].join("\n");
 
-    await callback.edit({ content, "allowed_mentions": { "parse": [] } });
+    await callback.message(content, { "allowed_mentions": { "parse": [] } });
     const original = await callback.original();
     strictEqual(original?.content, content);
 });
