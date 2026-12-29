@@ -122,10 +122,9 @@ new Axinite(config)
 |launchActivity|활동 실행하기|
 |raw|커스텀 데이터 전송|
 
-또한 `edit` 함수로 메시지를 수정하고, `delete` 함수로 메시지를 삭제할 수 있습니다.  
+최초 응답을 보낸 뒤에는 `message()`, `embeds()`, `update()`로 원본 응답을 수정할 수 있습니다. `original()`은 원본 응답을 조회하고, `delete()`는 원본 응답을 삭제합니다.
 
-`edit`이 받는 인수는 [Discord 공식 문서](https://docs.discord.com/developers/resources/webhook#edit-webhook-message-json/form-params)에서 자세히 알아보실 수 있습니다.  
-인수에 다른 값만 넣어서 보낸다 하더라도 이미 등록된 다른 값들은 사라지지 않습니다.  
+`update()`에는 수정할 필드만 전달할 수 있습니다. [Discord 메시지 수정 문서](https://docs.discord.com/developers/resources/webhook#edit-webhook-message-json/form-params)
 
 `delete` 함수를 사용한 뒤에는 이 메시지에 관련해 아무 작업도 수행할 수 없게 됩니다.  
 
@@ -149,4 +148,27 @@ new Axinite(config)
             await callback.delete();
         }
     );
+```
+
+#### 후속 메시지
+
+최초 응답을 보낸 뒤 `callback.followUp(data)`로 새 메시지를 보낼 수 있습니다. `defer()`를 사용했다면 `message()`, `embeds()`, `update()` 중 하나로 로딩 응답을 먼저 완료합니다. [Discord 후속 메시지 문서](https://docs.discord.com/developers/interactions/receiving-and-responding#followup-messages)
+
+|함수|설명|
+|-|-|
+|`followUp(data)`|후속 메시지를 보내고 생성된 메시지를 반환합니다.|
+|`getFollowUp(messageId)`|캐시를 우회해 후속 메시지를 조회합니다.|
+|`editFollowUp(messageId, data)`|후속 메시지를 수정하고 수정된 메시지를 반환합니다.|
+|`deleteFollowUp(messageId)`|후속 메시지를 삭제합니다.|
+
+명령어 핸들러에서 `followUp()`이 반환한 메시지의 `id`로 조회·수정·삭제할 수 있습니다.
+
+```typescript
+await callback.defer();
+await callback.message("처리가 완료됐습니다.");
+
+const followUp = await callback.followUp({ content: "추가 안내입니다." });
+const current = await callback.getFollowUp(followUp.id);
+await callback.editFollowUp(current.id, { content: "안내 내용이 갱신됐습니다." });
+await callback.deleteFollowUp(current.id);
 ```

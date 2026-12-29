@@ -25,8 +25,8 @@ export default class CacheStorage<K, V> {
     private _count = 0;
 
     constructor(config: Partial<{ ttl: number; max: number }> = {}) {
-        const { cacheTtl, cacheMax, cacheTime } = globals.config;
-        this._ttl = config.ttl ?? cacheTtl ?? (cacheTime === undefined ? DEFAULT_TTL : cacheTime * 1000);
+        const { cacheTtl, cacheMax } = globals.config;
+        this._ttl = config.ttl ?? cacheTtl ?? DEFAULT_TTL;
         this._max = config.max ?? cacheMax ?? DEFAULT_MAX;
         if (!Number.isFinite(this._ttl) || this._ttl < 0) throw new AxiniteTypeError("Cache TTL must be a finite non-negative number.");
         if (!Number.isSafeInteger(this._max) || this._max < 0) throw new AxiniteTypeError("Cache maximum must be a non-negative safe integer.");

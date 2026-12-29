@@ -158,7 +158,7 @@ export default class Gateway {
         });
     }
 
-    async connect(dispatchEvents?: EventEmitter<GAT_DispatchEvents>, controlEvents?: EventEmitter<GAT_ControlEvents>): Promise<void> {
+    async connect(onDispatch?: (event: GAT_DispatchPayload) => void, controlEvents?: EventEmitter<GAT_ControlEvents>): Promise<void> {
         if (this._shardCount !== "auto" && (!Number.isSafeInteger(this._shardCount) || this._shardCount < 1)) {
             throw new AxiniteTypeError("Discord shard count must be a positive integer or 'auto'.");
         }
@@ -180,7 +180,7 @@ export default class Gateway {
             // The Dispatch payload pairs the event name with its data.
             const args = [event.d] as GAT_DispatchEvents[typeof event.t];
             this._dispatch.emit(event.t, ...args);
-            dispatchEvents?.emit(event.t, ...args);
+            onDispatch?.(event);
         });
         const fail = (error: unknown) => this.disconnect(error);
         for (let firstId = 0; firstId < count; firstId += limits.max_concurrency) {

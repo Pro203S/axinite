@@ -3,7 +3,7 @@ import { getRest } from "../api/REST.js";
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import { resolveComponent, type ComponentInput } from "../messages/builders/componentFields.js";
 import type Embed from "../messages/builders/embed.js";
-import type { MSG_CreateMessageBody } from "../messages/types.js";
+import type { MSG_CreateMessageBody, MSG_Message } from "../messages/types.js";
 import type { CMD_ApplicationCommandOptionChoice } from "./types.js";
 
 const EDITABLE_MESSAGE_FLAGS = (1 << 2) | (1 << 15); // SUPPRESS_EMBEDS and IS_COMPONENTS_V2
@@ -12,7 +12,9 @@ type ResponseType = keyof typeof GAT_InteractionResponseTypeMap;
 type ResponseData<Type extends ResponseType> = GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[Type]>;
 type CommandResponseType = "message" | "defer_message" | "update_message" | "modal" | "launch_activity";
 type RawResponse<Allowed extends ResponseType> = { raw<Type extends Allowed>(type: Type, data: ResponseData<Type>): Promise<void> };
-type CallbackMethods = Pick<Callback, "message" | "embeds" | "defer" | "update" | "modal" | "launchActivity" | "original" | "delete">;
+type FollowUpEditFields = Omit<GAT_MessageInteractionResponseData, "tts" | "poll">;
+type FollowUpEditData = { [Field in keyof FollowUpEditFields]: FollowUpEditFields[Field] | null };
+type CallbackMethods = Pick<Callback, "message" | "embeds" | "defer" | "update" | "modal" | "launchActivity" | "original" | "delete" | "followUp" | "getFollowUp" | "editFollowUp" | "deleteFollowUp">;
 
 export type CommandCallback = CallbackMethods & RawResponse<CommandResponseType>;
 export type ComponentCallback = CallbackMethods & Pick<Callback, "updateDeferred"> & RawResponse<CommandResponseType | "update_deferred_message">;
@@ -21,6 +23,7 @@ export default class Callback {
     private readonly rest = getRest();
     private _reply: boolean = false;
     private _hasOriginal = false;
+    private _deferredMessagePending = false;
     private _initialReply?: Promise<void>;
 
     constructor(private id: string, private token: string, private readonly canUpdateComponentMessage = false) { }
@@ -37,6 +40,7 @@ export default class Callback {
         );
         this._reply = true;
         this._hasOriginal = type === "message" || type === "defer_message" || type === "update_message" || type === "update_deferred_message";
+        this._deferredMessagePending = type === "defer_message";
     }
 
     async raw<Type extends ResponseType>(type: Type, data: ResponseData<Type>): Promise<void> {
@@ -115,6 +119,10 @@ export default class Callback {
         return;
     }
 
+    private get webhookPath(): string {
+        return `/webhooks/${this.rest.applicationId}/${this.token}`;
+    }
+
     private async requireOriginal(): Promise<void> {
         if (this._initialReply) await this._initialReply;
         if (!this._hasOriginal) throw new AxiniteTypeError("This interaction has no original response message.");
@@ -123,23 +131,55 @@ export default class Callback {
     /** Gets the original message after a message response or acknowledgement. */
     async original() {
         await this.requireOriginal();
-        return await this.rest.get(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`, { doNotCache: true });
+        return await this.rest.get(`${this.webhookPath}/messages/@original`, { doNotCache: true });
     }
 
     private async edit(data: MSG_CreateMessageBody) {
         await this.requireOriginal();
-        await this.rest.patch(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`, {
+        await this.rest.patch(`${this.webhookPath}/messages/@original`, {
             "body": data
         });
-        return;
+        this._deferredMessagePending = false;
     }
 
     /** Deletes the original message after a message response or acknowledgement. */
     async delete() {
         await this.requireOriginal();
-        await this.rest.delete(`/webhooks/${this.rest.applicationId}/${this.token}/messages/@original`);
+        await this.rest.delete(`${this.webhookPath}/messages/@original`);
         this._hasOriginal = false;
-        return;
+        this._deferredMessagePending = false;
+    }
+
+    private async requireInitialResponse(): Promise<void> {
+        if (this._initialReply) await this._initialReply;
+        if (!this._reply) throw new AxiniteTypeError("Send an initial interaction response before using follow-up messages.");
+    }
+
+    private followUpPath(messageId: string): string {
+        if (typeof messageId !== "string" || messageId.length === 0 || /\D/.test(messageId)) throw new AxiniteTypeError("Follow-up messages require a Discord message ID.");
+        return `${this.webhookPath}/messages/${messageId}`;
+    }
+
+    /** Sends a new message after the original interaction response has been acknowledged. */
+    async followUp(data: GAT_MessageInteractionResponseData): Promise<MSG_Message> {
+        await this.requireInitialResponse();
+        if (this._deferredMessagePending) throw new AxiniteTypeError("Complete the deferred response with message(), embeds() or update() before sending a follow-up message.");
+        return this.rest.post<MSG_Message>(this.webhookPath, { body: data });
+    }
+
+    async getFollowUp(messageId: string): Promise<MSG_Message> {
+        await this.requireInitialResponse();
+        return this.rest.get<MSG_Message>(this.followUpPath(messageId), { doNotCache: true });
+    }
+
+    async editFollowUp(messageId: string, data: FollowUpEditData): Promise<MSG_Message> {
+        await this.requireInitialResponse();
+        return this.rest.patch<MSG_Message>(this.followUpPath(messageId), { body: data });
+    }
+
+    async deleteFollowUp(messageId: string): Promise<void> {
+        await this.requireInitialResponse();
+        await this.rest.delete<void>(this.followUpPath(messageId));
     }
 }
 
