@@ -16,9 +16,6 @@ new Axinite(config)
             }
         }
     )
-    .registerEvent("MESSAGE_DELETE", (message) => {
-        console.log(message);
-    })
     .login(async ({ user }) => {
         console.log(`logged in as ${user.global_name ?? user.username}#${user.discriminator}`);
     });

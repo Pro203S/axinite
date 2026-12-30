@@ -8,12 +8,11 @@ import AxiniteRESTError from "../errors/AxiniteRESTError.js";
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import Gateway, { setGateway } from "../gateway/index.js";
 import { GatewayIntentBits } from "../gateway/intent.js";
+import registerGuildDispatch from "../guilds/dispatch.js";
 import BitWise from "../lib/bitwise.js";
 import data from "../lib/data.js";
-import { getDispatchCache } from "../lib/dispatchCache.js";
 import EventEmitter from "../lib/eventEmitter.js";
 import { globals } from "../lib/global.js";
-import createDispatchHandler from "./defaultEvents.js";
 
 // ./docs/ko/gettingStarted.md 수정
 export type AxiniteConfig = {
@@ -39,7 +38,6 @@ export default class Axinite {
     private readonly _componentHandlers = new Map<string, CMD_ComponentHandler<any>>();
     private readonly _autocompleteHandlers = new Map<string | undefined, Map<string, CMD_AutocompleteHandler>>();
     private readonly _dispatchEventEmitter: EventEmitter<GAT_DispatchEvents>;
-    private readonly _dispatchGatewayEvent: ReturnType<typeof createDispatchHandler>;
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
 
     private readonly config: AxiniteConfig;
@@ -64,7 +62,6 @@ export default class Axinite {
         setRest(this._rest);
 
         this._dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>(ignoreInteractionError ? { INTERACTION_CREATE: () => { } } : undefined);
-        this._dispatchGatewayEvent = createDispatchHandler(this._dispatchEventEmitter, getDispatchCache(this._rest));
         this._dispatchEventEmitter.addListener("INTERACTION_CREATE", interaction => runWithRest(this._rest, async () => {
             const canUpdateComponentMessage = interaction.type === 3 || (interaction.type === 5 && interaction.message !== undefined);
             const interactionREST = new Callback(interaction.id, interaction.token, canUpdateComponentMessage);
@@ -103,6 +100,8 @@ export default class Axinite {
                 return handler({ interaction, callback: interactionREST });
             }
         }));
+
+        registerGuildDispatch(this);
     }
 
     registerCommand<T extends CMD_CommandCreators>(info: T, handler: CMD_HandlerCallback<T>): Axinite {
@@ -193,7 +192,10 @@ export default class Axinite {
             setGateway(gateway);
 
             const firstReady = gateway.waitFor("READY");
-            const started = gateway.connect(this._dispatchGatewayEvent, this._eventEmitter);
+            const started = gateway.connect(event => {
+                const args = [event.d] as GAT_DispatchEvents[typeof event.t];
+                this._dispatchEventEmitter.emit(event.t, ...args);
+            }, this._eventEmitter);
             const ready = Promise.all([started, firstReady]).then(([, data]) => data);
             this._login = { gateway, started, ready };
 

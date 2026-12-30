@@ -13,7 +13,6 @@ function createDispatchCache() {
         sounds: new CacheStorage<string, GLD_SoundboardSound>(),
         invites: new CacheStorage<string, CNL_InviteCreateData>(),
         messages: new CacheStorage<string, MSG_Message>(),
-        users: new CacheStorage<string, USR_User>(),
         integrations: new CacheStorage<string, GLD_IntegrationData>()
     };
 }

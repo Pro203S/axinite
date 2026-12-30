@@ -34,8 +34,7 @@ export function setGateway(gateway: Gateway): void {
     }, { once: true });
 }
 
-export function getGateway(): Gateway {
-    const rest = getScopedRest();
+export function getGateway(rest = getScopedRest()): Gateway {
     const { gateways } = globals;
     const gateway = rest ? gateways.get(rest) : Array.from(gateways.values()).at(-1);
     if (!gateway || gateway.signal.aborted) throw new AxiniteGatewayError("Gateway is not connected.");
