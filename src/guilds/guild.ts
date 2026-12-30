@@ -8,6 +8,7 @@ import { getPermissionNames } from "../users/permissions.js";
 import { GLD_AFKTimeout, GLD_DefaultMessageNotificationLevel, GLD_ExplicitContentFilterLevel, GLD_MemberFlags, GLD_SystemChannelFlags, GLD_VerificationLevelMap, type GLD_Guild, type GLD_GuildModifyData, type GLD_Member, type GLD_Preview } from "./types.js";
 
 // TODO: GLD_Member 등의 flags를 string[]으로 반환되게
+// TODO: member는 Guild.members.modify로 이동, role은 Guild.roles.modify로 이동
 
 export default class Guild {
     private constructor(private _data: GLD_Guild, private _rest: REST) { };
