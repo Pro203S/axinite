@@ -15,7 +15,6 @@ export { default as AxiniteError } from './errors/AxiniteError.js';
 export { default as AxiniteGatewayError } from './errors/AxiniteGatewayError.js';
 export { default as AxiniteRESTError } from './errors/AxiniteRESTError.js';
 export { default as AxiniteTypeError } from './errors/AxiniteTypeError.js';
-export { default as AxiniteListenerError } from './errors/AxiniteListenerError.js';
 
 //#endregion
 

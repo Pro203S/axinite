@@ -15,6 +15,7 @@ import EventEmitter from "../lib/eventEmitter.js";
 import { globals } from "../lib/global.js";
 import type { DispatchEvents } from "./types.js";
 import createDispatchHandler from "./defaultEvents.js";
+import Listener, { type ListenerConfig } from "../api/listener.js";
 
 export type AxiniteConfig = {
     "token": string;
@@ -29,7 +30,7 @@ export type AxiniteConfig = {
     "cacheMax"?: number;
 };
 
-type RegisteredCommand = { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> };
+export type RegisteredCommand = { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> };
 
 export default class Axinite {
     private readonly _identifyBuckets = new Map<number, Promise<number>>();
@@ -42,6 +43,7 @@ export default class Axinite {
     private readonly _dispatchEventEmitter: EventEmitter<DispatchEvents>;
     private readonly _dispatchGatewayEvent: ReturnType<typeof createDispatchHandler>;
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
+    private _listener?: Listener;
 
     private readonly config: AxiniteConfig;
     private readonly _rest: REST;
@@ -117,6 +119,9 @@ export default class Axinite {
         const commandHandlers = this._commandHandlers.get(guildId) ?? new Map<string, RegisteredCommand>();
         commandHandlers.set(getCommandKey(cmd.name, cmd.type), { info, handler });
         this._commandHandlers.set(guildId, commandHandlers);
+        if (this._listener) {
+            this._listener.setHandlers({ "commandHandlers": this._commandHandlers });
+        }
 
         return this;
     }
@@ -129,18 +134,27 @@ export default class Axinite {
         const handlers = this._autocompleteHandlers.get(guildId) ?? new Map<string, CMD_AutocompleteHandler>();
         handlers.set(cmdName, handler);
         this._autocompleteHandlers.set(guildId, handlers);
+        if (this._listener) {
+            this._listener.setHandlers({ "autocompleteHandlers": this._autocompleteHandlers });
+        }
 
         return this;
     }
 
     registerComponent<T extends keyof GAT_MessageInteractableComponents = keyof GAT_MessageInteractableComponents>(type: T, customId: string, handler: CMD_ComponentHandler<T>) {
         this._componentHandlers.set(`${GAT_MessageComponentTypeMap[type]}_${customId}`, handler);
+        if (this._listener) {
+            this._listener.setHandlers({ "componentHandlers": this._componentHandlers });
+        }
 
         return this;
     }
 
     registerModal(customId: string, handler: CMD_ModalHandler): Axinite {
         this._modalHandlers.set(customId, handler);
+        if (this._listener) {
+            this._listener.setHandlers({ "modalHandlers": this._modalHandlers });
+        }
 
         return this;
     }
@@ -153,6 +167,15 @@ export default class Axinite {
 
     registerGatewayEvent<K extends keyof GAT_ControlEvents>(eventName: K, handler: (...args: GAT_ControlEvents[K]) => void): Axinite {
         this._eventEmitter.addListener(eventName, (...args) => runWithRest(this._rest, () => handler(...args)));
+
+        return this;
+    }
+
+    listenForHTTPInteractions(options?: {
+        "onOpen"?: () => void,
+    } & ListenerConfig) {
+        this._listener = new Listener(options ?? {}, this._commandHandlers, this._modalHandlers, this._componentHandlers, this._autocompleteHandlers);
+        this._listener.listen().then(options?.onOpen);
 
         return this;
     }

@@ -22,6 +22,7 @@ import type {
     MSG_MessageUpdateData, MSG_ModalComponent, MSG_ModalSubmitData, MSG_PollVoteData, MSG_ReactionAddData, MSG_ReactionRemoveAllData,
     MSG_ReactionRemoveData, MSG_ReactionRemoveEmojiData, MSG_TypingStartData
 } from "../messages/types.js";
+import type { RequiredBy } from "../types.js";
 import type { USR_Presence, USR_PresenceUpdatePayload, USR_User } from "../users/types.js";
 
 export interface GET_GatewayBot {
@@ -160,6 +161,12 @@ export type GAT_InteractionBase = {
     "attachment_size_limit": number;
 };
 
+export type GAT_PingInteraction = RequiredBy<Omit<GAT_InteractionBase,
+    "guild" | "guild_id" | "channel" | "channel_id" |
+    "member" | "message" | "locale" | "guild_locale" | "context"
+>, "user"> & {
+    "type": 1,
+}
 
 export type GAT_ResolvedData = Partial<{
     "users": Record<string, USR_User>;
@@ -185,8 +192,8 @@ type GAT_ApplicationCommandOptionValues = {
 type GAT_ApplicationCommandOptionValue<Option extends keyof GAT_ApplicationCommandOptionValues, Autocomplete extends boolean> =
     Autocomplete extends true ? (
         Option extends "integer" | "number"
-            ? { "value": string; "focused": true } | { "value": number; "focused"?: false }
-            : { "value": GAT_ApplicationCommandOptionValues[Option] }
+        ? { "value": string; "focused": true } | { "value": number; "focused"?: false }
+        : { "value": GAT_ApplicationCommandOptionValues[Option] }
     ) : { "value": GAT_ApplicationCommandOptionValues[Option] };
 
 export type GAT_ApplicationCommandInteractionDataOption<Name extends CMD_ApplicationCommandOptionName = CMD_ApplicationCommandOptionName, Autocomplete extends boolean = false> = {
@@ -279,7 +286,7 @@ export type GAT_ModalSubmitInteraction = GAT_InteractionBase & {
     "data": GAT_ModalSubmitInteractionData;
 }
 
-export type GAT_Interaction = GAT_ApplicationCommandInteraction | GAT_AutocompleteInteraction | GAT_MessageComponentInteraction | GAT_ModalSubmitInteraction;
+export type GAT_Interaction = GAT_PingInteraction | GAT_ApplicationCommandInteraction | GAT_AutocompleteInteraction | GAT_MessageComponentInteraction | GAT_ModalSubmitInteraction;
 export type GAT_InteractionData = GAT_ApplicationCommandInteractionData | GAT_AutocompleteInteractionData | GAT_MessageComponentInteractionData | GAT_ModalSubmitInteractionData;
 
 export const GAT_InteractionResponseTypeMap = {

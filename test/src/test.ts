@@ -2,6 +2,10 @@ import Axinite, { AxiniteRESTError, ChatInputCommand, Client, Embed, Listener, P
 import { config } from "./env.ts";
 
 new Axinite(config)
+    .listenForHTTPInteractions({
+        "port": 8080,
+        "onOpen": () => console.log("http listening on port 8080")
+    })
     .registerCommand(
         new ChatInputCommand()
             .name("ping")
@@ -20,11 +24,3 @@ new Axinite(config)
 
 
     });
-
-const listener = new Listener({
-    "secure": false,
-    "port": 8080
-});
-
-await listener.listen();
-console.log("listening on 8080");
