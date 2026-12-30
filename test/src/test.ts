@@ -1,4 +1,4 @@
-import Axinite, { AxiniteRESTError, ChatInputCommand } from "../../dist/index.js";
+import Axinite, { AxiniteRESTError, ChatInputCommand, Guild } from "../../dist/index.js";
 import { config } from "./env.ts";
 
 const app = new Axinite(config)
@@ -20,3 +20,6 @@ const app = new Axinite(config)
 app.login(async ({ user }) => {
     console.log(`logged in as ${user.global_name ?? user.username}#${user.discriminator}`);
 });
+
+const guild = await Guild.get("1478551678104899705");
+console.log(await guild.member("718377723176812555"));

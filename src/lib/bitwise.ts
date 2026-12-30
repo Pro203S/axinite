@@ -10,6 +10,11 @@ function combine(...args: [bits: readonly number[]] | [bits: readonly bigint[], 
     return bits.reduce((acc, bit) => acc | bit, initial);
 }
 
-const BitWise = { combine } as const;
+function includes(where: number, ...which: number[]): boolean {
+    const bits = combine(which);
+    return (where & bits) === bits;
+}
+
+const BitWise = { combine, includes } as const;
 
 export default BitWise;

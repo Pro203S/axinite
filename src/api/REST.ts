@@ -178,7 +178,7 @@ export default class REST {
 
                 if (!response.ok) {
                     const body: unknown = await response.json().catch(() => ({ message: statusText || "Discord returned an unreadable error response." }));
-                    throw new AxiniteRESTError(body, status);
+                    throw new AxiniteRESTError(body, status, undefined, path);
                 }
 
                 if (status === 204) return undefined as T;
@@ -194,7 +194,7 @@ export default class REST {
                 signal?.throwIfAborted();
                 if (cause instanceof AxiniteError) throw cause;
                 const message = response?.ok ? "Discord returned an unreadable REST response." : "Discord REST request failed.";
-                throw new AxiniteRESTError({ message }, response?.status, cause);
+                throw new AxiniteRESTError({ message }, response?.status, cause, path);
             }
         }
     }

@@ -3,7 +3,7 @@ import BitWise from "../../lib/bitwise.js";
 import { IncludesKeys } from "../../lib/typeCheck.js";
 import type { USR_PresenceUpdateData } from "../../users/types.js";
 import ApplicationCommandOption from "./../option.js";
-import { PermissionBits } from "./../permissions.js";
+import { PermissionBits } from "../../users/permissions.js";
 import type { CMD_ApplicationCommandOption, CMD_ApplicationCommandOptionName, CMD_ApplicationCommandSubcommand, CMD_ApplicationCommandSubcommandGroup, CMD_CreateGlobalApplicationCommandBody, CMD_CreateGuildApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
 function isSubcommandOrGroup(option: CMD_ApplicationCommandOption): option is CMD_ApplicationCommandSubcommand | CMD_ApplicationCommandSubcommandGroup {

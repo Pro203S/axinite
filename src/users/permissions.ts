@@ -1,3 +1,5 @@
+import AxiniteTypeError from "../errors/AxiniteTypeError.js";
+
 export const PermissionBits = {
     CREATE_INSTANT_INVITE: 1n << 0n,
     KICK_MEMBERS: 1n << 1n,
@@ -54,3 +56,10 @@ export const PermissionBits = {
 };
 
 export const AllPermissions = Object.values(PermissionBits).reduce((acc, value) => acc | value, 0n);
+
+export function getPermissionNames(bitfield: string | bigint): string[] {
+    const bits = typeof bitfield === "string" && /^\d+$/.test(bitfield) ? BigInt(bitfield) : bitfield;
+    if (typeof bits !== "bigint" || bits < 0n) throw new AxiniteTypeError("Permission bitfield must be a non-negative bigint or decimal string.");
+
+    return Object.entries(PermissionBits).filter(([, permission]) => (bits & permission) === permission).map(([name]) => name);
+}

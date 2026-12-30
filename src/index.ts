@@ -6,7 +6,6 @@ export { default as EntryPointCommand } from './commands/builders/entryPoint.js'
 export { default as MessageContextMenuCommand } from './commands/builders/messageContextMenu.js';
 export { default as UserContextMenuCommand } from './commands/builders/userContextMenu.js';
 export { default as ApplicationCommandOption } from './commands/option.js';
-export { PermissionBits, AllPermissions } from './commands/permissions.js';
 
 //#endregion
 
@@ -47,7 +46,13 @@ export { MSG_ButtonStyle as ButtonStyle } from './messages/types.js';
 
 //#region users
 export { default as Presence } from './users/builders/presence.js';
+export { PermissionBits, AllPermissions } from './users/permissions.js';
 export { default as User } from './users/user.js';
+
+//#endregion
+
+//#region guilds
+export { default as Guild } from './guilds/guild.js';
 
 //#endregion
 

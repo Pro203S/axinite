@@ -1,7 +1,7 @@
 import AxiniteTypeError from "../../errors/AxiniteTypeError.js";
 import BitWise from "../../lib/bitwise.js";
 import { IncludesKeys } from "../../lib/typeCheck.js";
-import { PermissionBits } from "./../permissions.js";
+import { PermissionBits } from "../../users/permissions.js";
 import type { CMD_CreateGlobalApplicationCommandBody, CMD_Localizations } from "./../types.js";
 
 export default class EntryPointCommand {

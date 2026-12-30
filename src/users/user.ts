@@ -36,7 +36,7 @@ export default class User {
             "before": before,
             "after": after,
             "limit": limit ? String(limit) : undefined,
-            "shard": shard ? String(shard) : undefined,
+            "shard": shard !== undefined ? String(shard) : undefined,
             "with_counts": "1"
         })}`);
 
@@ -46,8 +46,6 @@ export default class User {
     async leaveGuild(guildId: string): Promise<void> {
         await this._rest.delete(`/users/@me/guilds/${guildId}`);
     }
-
-
 
     // TODO: Channel 클래스 만들면 https://docs.discord.com/developers/resources/user#create-dm 구현
 }

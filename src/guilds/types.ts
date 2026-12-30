@@ -232,6 +232,19 @@ export type GLD_Sticker = {
     "sort_value"?: number;
 };
 
+export const GLD_MemberFlags = {
+    DID_REJOIN: 1 << 0,
+    COMPLETED_ONBOARDING: 1 << 1,
+    BYPASSES_VERIFICATION: 1 << 2,
+    STARTED_ONBOARDING: 1 << 3,
+    IS_GUEST: 1 << 4,
+    STARTED_HOME_ACTIONS: 1 << 5,
+    COMPLETED_HOME_ACTIONS: 1 << 6,
+    AUTOMOD_QUARANTINED_USERNAME: 1 << 7,
+    DM_SETTINGS_UPSELL_ACKNOWLEDGED: 1 << 9,
+    AUTOMOD_QUARANTINED_GUILD_TAG: 1 << 10,
+};
+
 export type GLD_Member = {
     "user"?: USR_User;
     "nick"?: string | null;
@@ -470,7 +483,7 @@ export type GLD_GuildModifyData<IsParameter extends boolean = false> = Partial<{
     "discovert_splash": string,
     "banner": string,
     "system_channel_id": string,
-    "system_channel_flags": number,
+    "system_channel_flags": IsParameter extends true ? keyof typeof GLD_SystemChannelFlags : number,
     "rules_channel_id": string,
     "public_updates_channel_id": string,
     "preferred_locale": Locale,
