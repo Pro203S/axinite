@@ -1,4 +1,4 @@
-import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_MessageInteractableComponents, type GAT_ReadyData } from "../gateway/types.js";
+import { GAT_MessageComponentTypeMap, type GAT_ControlEvents, type GAT_DispatchEvents, type GAT_MessageInteractableComponents, type GAT_ReadyData } from "../gateway/types.js";
 import REST, { getRest, runWithRest, setRest } from "../api/REST.js";
 import Callback, { AutocompleteCallback } from "../commands/callback.js";
 import MapCommands, { getCommandKey } from "../commands/mapper.js";
@@ -13,14 +13,12 @@ import data from "../lib/data.js";
 import { getDispatchCache } from "../lib/dispatchCache.js";
 import EventEmitter from "../lib/eventEmitter.js";
 import { globals } from "../lib/global.js";
-import type { DispatchEvents } from "./types.js";
 import createDispatchHandler from "./defaultEvents.js";
-import Listener, { type ListenerConfig } from "../api/listener.js";
 
+// ./docs/ko/gettingStarted.md 수정
 export type AxiniteConfig = {
     "token": string;
     "tokenType"?: string;
-    "publicKey"?: string;
     "apiVersion"?: number;
     "appId": string;
     "intents"?: (keyof typeof GatewayIntentBits)[] | number;
@@ -30,7 +28,7 @@ export type AxiniteConfig = {
     "cacheMax"?: number;
 };
 
-export type RegisteredCommand = { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> };
+type RegisteredCommand = { info: CMD_CommandCreators; handler: CMD_HandlerCallback<any> };
 
 export default class Axinite {
     private readonly _identifyBuckets = new Map<number, Promise<number>>();
@@ -40,10 +38,9 @@ export default class Axinite {
     private readonly _modalHandlers = new Map<string, CMD_ModalHandler>();
     private readonly _componentHandlers = new Map<string, CMD_ComponentHandler<any>>();
     private readonly _autocompleteHandlers = new Map<string | undefined, Map<string, CMD_AutocompleteHandler>>();
-    private readonly _dispatchEventEmitter: EventEmitter<DispatchEvents>;
+    private readonly _dispatchEventEmitter: EventEmitter<GAT_DispatchEvents>;
     private readonly _dispatchGatewayEvent: ReturnType<typeof createDispatchHandler>;
     private _eventEmitter = new EventEmitter<GAT_ControlEvents>();
-    private _listener?: Listener;
 
     private readonly config: AxiniteConfig;
     private readonly _rest: REST;
@@ -59,15 +56,14 @@ export default class Axinite {
             shardCount = defaults.shardCount,
             cacheMax = defaults.cacheMax,
             cacheTtl = defaults.cacheTtl,
-            ignoreInteractionError = defaults.ignoreInteractionError ?? false,
-            publicKey = defaults.publicKey
+            ignoreInteractionError = defaults.ignoreInteractionError ?? false
         } = config;
-        this.config = { appId, token, tokenType, apiVersion, intents, shardCount, cacheTtl, cacheMax, ignoreInteractionError, publicKey };
+        this.config = { appId, token, tokenType, apiVersion, intents, shardCount, cacheTtl, cacheMax, ignoreInteractionError };
         this._rest = new REST(token, appId, tokenType, apiVersion);
-        globals.config = { tokenType, apiVersion, intents: Array.isArray(intents) ? [...intents] : intents, shardCount, cacheMax, cacheTtl, ignoreInteractionError, publicKey };
+        globals.config = { tokenType, apiVersion, intents: Array.isArray(intents) ? [...intents] : intents, shardCount, cacheMax, cacheTtl, ignoreInteractionError };
         setRest(this._rest);
 
-        this._dispatchEventEmitter = new EventEmitter<DispatchEvents>(ignoreInteractionError ? { INTERACTION_CREATE: () => { } } : undefined);
+        this._dispatchEventEmitter = new EventEmitter<GAT_DispatchEvents>(ignoreInteractionError ? { INTERACTION_CREATE: () => { } } : undefined);
         this._dispatchGatewayEvent = createDispatchHandler(this._dispatchEventEmitter, getDispatchCache(this._rest));
         this._dispatchEventEmitter.addListener("INTERACTION_CREATE", interaction => runWithRest(this._rest, async () => {
             const canUpdateComponentMessage = interaction.type === 3 || (interaction.type === 5 && interaction.message !== undefined);
@@ -119,9 +115,6 @@ export default class Axinite {
         const commandHandlers = this._commandHandlers.get(guildId) ?? new Map<string, RegisteredCommand>();
         commandHandlers.set(getCommandKey(cmd.name, cmd.type), { info, handler });
         this._commandHandlers.set(guildId, commandHandlers);
-        if (this._listener) {
-            this._listener.setHandlers({ "commandHandlers": this._commandHandlers });
-        }
 
         return this;
     }
@@ -134,32 +127,23 @@ export default class Axinite {
         const handlers = this._autocompleteHandlers.get(guildId) ?? new Map<string, CMD_AutocompleteHandler>();
         handlers.set(cmdName, handler);
         this._autocompleteHandlers.set(guildId, handlers);
-        if (this._listener) {
-            this._listener.setHandlers({ "autocompleteHandlers": this._autocompleteHandlers });
-        }
 
         return this;
     }
 
     registerComponent<T extends keyof GAT_MessageInteractableComponents = keyof GAT_MessageInteractableComponents>(type: T, customId: string, handler: CMD_ComponentHandler<T>) {
         this._componentHandlers.set(`${GAT_MessageComponentTypeMap[type]}_${customId}`, handler);
-        if (this._listener) {
-            this._listener.setHandlers({ "componentHandlers": this._componentHandlers });
-        }
 
         return this;
     }
 
     registerModal(customId: string, handler: CMD_ModalHandler): Axinite {
         this._modalHandlers.set(customId, handler);
-        if (this._listener) {
-            this._listener.setHandlers({ "modalHandlers": this._modalHandlers });
-        }
 
         return this;
     }
 
-    registerEvent<K extends keyof DispatchEvents>(eventName: K, handler: (...args: DispatchEvents[K]) => void): Axinite {
+    registerEvent<K extends keyof GAT_DispatchEvents>(eventName: K, handler: (...args: GAT_DispatchEvents[K]) => void): Axinite {
         this._dispatchEventEmitter.addListener(eventName, (...args) => runWithRest(this._rest, () => handler(...args)));
 
         return this;
@@ -167,15 +151,6 @@ export default class Axinite {
 
     registerGatewayEvent<K extends keyof GAT_ControlEvents>(eventName: K, handler: (...args: GAT_ControlEvents[K]) => void): Axinite {
         this._eventEmitter.addListener(eventName, (...args) => runWithRest(this._rest, () => handler(...args)));
-
-        return this;
-    }
-
-    listenForHTTPInteractions(options?: {
-        "onOpen"?: () => void,
-    } & ListenerConfig) {
-        this._listener = new Listener(options ?? {}, this._commandHandlers, this._modalHandlers, this._componentHandlers, this._autocompleteHandlers);
-        this._listener.listen().then(options?.onOpen);
 
         return this;
     }

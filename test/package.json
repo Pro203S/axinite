@@ -5,7 +5,8 @@
     "private": true,
     "scripts": {
         "start": "bun ./src/index.ts",
-        "dev": "nodemon -w \"src\" -e ts -x \"bun run start\""
+        "dev": "nodemon -w \"src\" -e ts -x \"bun run start\"",
+        "test:interaction": "bun ./src/test_interaction.ts"
     },
     "devDependencies": {
         "@types/bun": "latest"

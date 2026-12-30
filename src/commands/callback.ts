@@ -1,5 +1,7 @@
 import { GAT_InteractionResponseTypeMap, type GAT_InteractionCallbackResponse, type GAT_InteractionResponseData, type GAT_MessageInteractionResponseData, type GAT_ModalInteractionResponseData } from "../gateway/types.js";
 import { getRest } from "../api/REST.js";
+import type REST from "../api/REST.js";
+import AxiniteRESTError from "../errors/AxiniteRESTError.js";
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import { resolveComponent, type ComponentInput } from "../messages/builders/componentFields.js";
 import type Embed from "../messages/builders/embed.js";
@@ -11,7 +13,14 @@ const EDITABLE_MESSAGE_FLAGS = (1 << 2) | (1 << 15); // SUPPRESS_EMBEDS and IS_C
 type ResponseType = keyof typeof GAT_InteractionResponseTypeMap;
 type ResponseData<Type extends ResponseType> = GAT_InteractionResponseData<(typeof GAT_InteractionResponseTypeMap)[Type]>;
 type CommandResponseType = "message" | "defer_message" | "update_message" | "modal" | "launch_activity";
-type RawResponse<Allowed extends ResponseType> = { raw<Type extends Allowed>(type: Type, data: ResponseData<Type>): Promise<void> };
+type ResponseOptions = { withResponse?: boolean };
+type MessageOptions<Field extends "content" | "embeds"> = Omit<GAT_MessageInteractionResponseData, Field> & Partial<Record<Field, never>> & ResponseOptions;
+type ResponseResult<Options> = Options extends { withResponse: true } ? GAT_InteractionCallbackResponse :
+    "withResponse" extends keyof Options ? true extends Options["withResponse"] ? GAT_InteractionCallbackResponse | void : void : void;
+type RawResponse<Allowed extends ResponseType> = {
+    raw<Type extends Allowed, Options extends ResponseOptions | undefined = undefined>(type: Type, data: ResponseData<Type>, options?: Options): Promise<ResponseResult<Options>>;
+};
+type ModalData = Omit<GAT_ModalInteractionResponseData, "components"> & { components: readonly ComponentInput<GAT_ModalInteractionResponseData["components"][number]>[] };
 type FollowUpEditFields = Omit<GAT_MessageInteractionResponseData, "tts" | "poll">;
 type FollowUpEditData = { [Field in keyof FollowUpEditFields]: FollowUpEditFields[Field] | null };
 type CallbackMethods = Pick<Callback, "message" | "embeds" | "defer" | "update" | "modal" | "launchActivity" | "original" | "delete" | "followUp" | "getFollowUp" | "editFollowUp" | "deleteFollowUp">;
@@ -19,33 +28,43 @@ type CallbackMethods = Pick<Callback, "message" | "embeds" | "defer" | "update" 
 export type CommandCallback = CallbackMethods & RawResponse<CommandResponseType>;
 export type ComponentCallback = CallbackMethods & Pick<Callback, "updateDeferred"> & RawResponse<CommandResponseType | "update_deferred_message">;
 
+function postInitialResponse(rest: REST, id: string, token: string, type: ResponseType, data: ResponseData<ResponseType>, withResponse: boolean) {
+    const query = withResponse ? "?with_response=true" : "";
+    return rest.post<GAT_InteractionCallbackResponse | undefined>(`/interactions/${id}/${token}/callback${query}`, {
+        body: { type: GAT_InteractionResponseTypeMap[type], data }
+    });
+}
+
+function requireCallbackResponse(response: GAT_InteractionCallbackResponse | undefined): GAT_InteractionCallbackResponse {
+    if (typeof response?.interaction?.id !== "string" || typeof response.interaction.type !== "number") {
+        throw new AxiniteRESTError({ message: "Discord did not return a valid interaction callback response." });
+    }
+    return response;
+}
+
 export default class Callback {
     private readonly rest = getRest();
     private _reply: boolean = false;
     private _hasOriginal = false;
     private _deferredMessagePending = false;
-    private _initialReply?: Promise<void>;
+    private _initialReply?: Promise<GAT_InteractionCallbackResponse | void>;
 
     constructor(private id: string, private token: string, private readonly canUpdateComponentMessage = false) { }
 
-    private async create(type: ResponseType, data: ResponseData<ResponseType>): Promise<void> {
-        await this.rest.post<GAT_InteractionCallbackResponse>(
-            `/interactions/${this.id}/${this.token}/callback`,
-            {
-                body: {
-                    type: GAT_InteractionResponseTypeMap[type],
-                    data
-                }
-            }
-        );
+    private async create(type: ResponseType, data: ResponseData<ResponseType>, withResponse: boolean): Promise<GAT_InteractionCallbackResponse | void> {
+        const response = await postInitialResponse(this.rest, this.id, this.token, type, data, withResponse);
         this._reply = true;
         this._hasOriginal = type === "message" || type === "defer_message" || type === "update_message" || type === "update_deferred_message";
         this._deferredMessagePending = type === "defer_message";
+        if (withResponse) return requireCallbackResponse(response);
     }
 
-    async raw<Type extends ResponseType>(type: Type, data: ResponseData<Type>): Promise<void> {
+    async raw<Type extends ResponseType, Options extends ResponseOptions | undefined = undefined>(type: Type, data: ResponseData<Type>, options?: Options): Promise<ResponseResult<Options>>;
+    async raw(type: ResponseType, data: ResponseData<ResponseType>, options?: ResponseOptions): Promise<GAT_InteractionCallbackResponse | void> {
         if (this._initialReply) await this._initialReply;
+        const withResponse = options?.withResponse === true;
         if (this._reply) {
+            if (withResponse) throw new AxiniteTypeError("withResponse is only available for the initial interaction response.");
             if (type !== "message" && type !== "update_message") throw new AxiniteTypeError(`The interaction already has an initial response. Cannot send ${type}.`);
 
             const { tts: _tts, flags, ...body } = data as GAT_MessageInteractionResponseData;
@@ -57,26 +76,28 @@ export default class Callback {
             throw new AxiniteTypeError(`Cannot send ${type} as the initial response without a component message. Use message() or defer() first.`);
         }
 
-        this._initialReply = this.create(type, data);
+        this._initialReply = this.create(type, data, withResponse);
         try {
-            await this._initialReply;
+            return await this._initialReply;
         } finally {
             this._initialReply = undefined;
         }
     }
 
-    async message(content: string, options?: Omit<GAT_InteractionResponseData<4>, "content">): Promise<void> {
+    async message<Options extends MessageOptions<"content"> | undefined = undefined>(content: string, options?: Options): Promise<ResponseResult<Options>> {
+        const { withResponse: _withResponse, ...data } = options ?? {};
         return this.raw("message", {
             content,
-            ...options
-        });
+            ...data
+        }, options);
     }
 
-    async embeds(embeds: Embed | Embed[], options?: Omit<GAT_InteractionResponseData<4>, "embeds">): Promise<void> {
+    async embeds<Options extends MessageOptions<"embeds"> | undefined = undefined>(embeds: Embed | Embed[], options?: Options): Promise<ResponseResult<Options>> {
+        const { withResponse: _withResponse, ...data } = options ?? {};
         return this.raw("message", {
             "embeds": (Array.isArray(embeds) ? embeds : [embeds]).map(embed => embed.getJSON()),
-            ...options
-        });
+            ...data
+        }, options);
     }
 
     /**
@@ -84,39 +105,37 @@ export default class Callback {
      * Call this within 3 seconds, then use `message()`, `embeds()` or `update()` to complete the response.
      * @param ephemeral Whether the new response is visible only to the invoking user.
      */
-    async defer(ephemeral?: boolean): Promise<void> {
+    async defer<Options extends ResponseOptions | undefined = undefined>(ephemeral?: boolean, options?: Options): Promise<ResponseResult<Options>> {
         return this.raw("defer_message", {
             "flags": ephemeral ? 64 : 0
-        });
+        }, options);
     }
 
     /**
      * Acknowledges a component interaction without showing a loading indicator.
      * Call this within 3 seconds, then use `update()` to update the component's message.
      */
-    async updateDeferred(): Promise<void> {
-        return this.raw("update_deferred_message", null);
+    async updateDeferred<Options extends ResponseOptions | undefined = undefined>(options?: Options): Promise<ResponseResult<Options>> {
+        return this.raw("update_deferred_message", null, options);
     }
 
     /**
      * Edits the original response after `message()`, `embeds()` or `defer()`.
      * As an initial response, updates only a message attached to a component interaction.
      */
-    async update(data: GAT_MessageInteractionResponseData): Promise<void> {
-        return this.raw("update_message", data);
+    async update<Options extends ResponseOptions | undefined = undefined>(data: GAT_MessageInteractionResponseData, options?: Options): Promise<ResponseResult<Options>> {
+        return this.raw("update_message", data, options);
     }
 
-    async modal(data: Omit<GAT_ModalInteractionResponseData, "components"> & { "components": readonly ComponentInput<GAT_ModalInteractionResponseData["components"][number]>[] }) {
-        await this.raw("modal", {
+    async modal<Options extends ResponseOptions | undefined = undefined>(data: ModalData, options?: Options): Promise<ResponseResult<Options>> {
+        return this.raw("modal", {
             ...data,
             "components": data.components.map(resolveComponent)
-        });
-        return;
+        }, options);
     }
 
-    async launchActivity() {
-        await this.raw("launch_activity", null);
-        return;
+    async launchActivity<Options extends ResponseOptions | undefined = undefined>(options?: Options): Promise<ResponseResult<Options>> {
+        return this.raw("launch_activity", null, options);
     }
 
     private get webhookPath(): string {
@@ -188,26 +207,10 @@ export class AutocompleteCallback<T extends string | number = string | number> {
 
     constructor(private id: string, private token: string) { }
 
-    private async create<T extends keyof typeof GAT_InteractionResponseTypeMap>(
-        type: T,
-        ...[data]: GAT_InteractionResponseData<
-            typeof GAT_InteractionResponseTypeMap[T]
-        > extends null | undefined
-            ? [data?: null | undefined]
-            : [data: GAT_InteractionResponseData<typeof GAT_InteractionResponseTypeMap[T]>]
-    ) {
-        await this.rest.post<GAT_InteractionCallbackResponse>(
-            `/interactions/${this.id}/${this.token}/callback`,
-            {
-                body: {
-                    type: GAT_InteractionResponseTypeMap[type],
-                    data
-                }
-            }
-        );
-    }
-
-    async send(choices: CMD_ApplicationCommandOptionChoice<T>[]) {
-        return await this.create("autocomplete", { choices });
+    async send<Options extends ResponseOptions | undefined = undefined>(choices: CMD_ApplicationCommandOptionChoice<T>[], options?: Options): Promise<ResponseResult<Options>>;
+    async send(choices: CMD_ApplicationCommandOptionChoice<T>[], options?: ResponseOptions): Promise<GAT_InteractionCallbackResponse | void> {
+        const withResponse = options?.withResponse === true;
+        const response = await postInitialResponse(this.rest, this.id, this.token, "autocomplete", { choices }, withResponse);
+        if (withResponse) return requireCallbackResponse(response);
     }
 }

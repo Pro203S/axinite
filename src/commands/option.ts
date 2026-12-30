@@ -59,11 +59,14 @@ export default class ApplicationCommandOption<Type extends CMD_ApplicationComman
         return this;
     }
 
-    choice(choice: CMD_ApplicationCommandOptionChoice<CMD_ChoiceValue<Type>>): this {
+    choice(...choices: CMD_ApplicationCommandOptionChoice<CMD_ChoiceValue<Type>>[]): this {
         this.assertType("string", "integer", "number");
         if (this._body.autocomplete) throw new AxiniteTypeError("Choices cannot be added when autocomplete is enabled.");
-        if (typeof choice.value !== (this._type === "string" ? "string" : "number")) throw new AxiniteTypeError(`Invalid choice value for command option type ${this._type}.`);
-        this._body.choices = [...(this._body.choices ?? []), choice];
+        for (const choice of choices) {
+            if (typeof choice.value !== (this._type === "string" ? "string" : "number")) throw new AxiniteTypeError(`Invalid choice value for command option type ${this._type}.`);
+            this._body.choices = [...(this._body.choices ?? []), choice];
+        }
+
         return this;
     }
 

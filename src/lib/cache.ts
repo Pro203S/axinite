@@ -9,6 +9,7 @@ type Wrapper<V> = {
 };
 
 type CacheSetOptions = {
+    "ttl"?: number,
     "doNotExpire"?: boolean,
     "ignoreMax"?: boolean
 };
@@ -82,10 +83,12 @@ export default class CacheStorage<K, V> {
     }
 
     set(key: K, value: V, options?: CacheSetOptions): void {
+        const ttl = options?.ttl ?? this._ttl;
+        if (!Number.isFinite(ttl) || ttl < 0) throw new AxiniteTypeError("Cache TTL must be a finite non-negative number.");
         this.remove(key);
         const ignoreMax = options?.ignoreMax ?? false;
         const doNotExpire = options?.doNotExpire ?? false;
-        if ((!ignoreMax && this._max === 0) || (!doNotExpire && this._ttl === 0)) return;
+        if ((!ignoreMax && this._max === 0) || (!doNotExpire && ttl === 0)) return;
         if (!ignoreMax && this._count === this._max) this._removeLRU();
 
         const entry: Wrapper<V> = { data: value, ignoreMax };
@@ -93,7 +96,7 @@ export default class CacheStorage<K, V> {
         if (!ignoreMax) this._count++;
         if (doNotExpire) return;
 
-        const expiresAt = performance.now() + this._ttl;
+        const expiresAt = performance.now() + ttl;
         entry.expiresAt = expiresAt;
         const expire = (): void => {
             if (this._map.get(key) !== entry) return;

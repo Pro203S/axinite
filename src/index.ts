@@ -50,9 +50,6 @@ export { default as Presence } from './users/builders/presence.js';
 
 //#endregion
 
-// listener
-export { default as Listener } from './api/listener.js';
-
 // main
 export type { AxiniteConfig } from './main/index.js';
 export default Axinite;

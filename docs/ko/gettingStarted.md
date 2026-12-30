@@ -24,7 +24,6 @@ npm i axinite
 |-|-|-|
 |token|string|Discord 봇의 토큰입니다.|
 |tokenType|?string|토큰의 유형입니다. 기본값은 `Bot`입니다.|
-|publicKey|?string|Interaction을 검증할 때 사용하는 공개 키 입니다. 자세한 사항은 [Discord 공식 문서](https://docs.discord.com/developers/interactions/overview)를 참고해주세요.|
 |apiVersion|?number|Discord API의 버전입니다. 기본값은 `10`입니다.|
 |appId|string|Discord 봇의 애플리케이션 ID입니다.|
 |intents|?\(number \| [GatewayIntentBits](#gateway-intent)[]\)|봇의 Intent입니다. 기본값은 `0`입니다.|

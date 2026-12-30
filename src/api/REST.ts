@@ -1,8 +1,8 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import AxiniteError from "../errors/AxiniteError.js";
 import AxiniteRESTError from "../errors/AxiniteRESTError.js";
 import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import { globals } from "../lib/global.js";
+import { createRateLimitRoute, recordRateLimit, waitForRateLimit } from "./rateLimits.js";
 
 const apiOrigin = "https://discord.com";
 const maxRateLimitRetries = 3;
@@ -82,27 +82,6 @@ function prepareBody(body: RESTOptions["body"], headers: Headers): FetchBody {
     return json;
 }
 
-async function getRetryDelay(response: Response): Promise<number | undefined> {
-    const retryAfter = response.headers.get("retry-after")?.trim();
-
-    if (retryAfter) {
-        const seconds = Number(retryAfter);
-        if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
-
-        if (Number.isNaN(seconds)) {
-            const time = Date.parse(retryAfter);
-            if (Number.isFinite(time)) return Math.max(0, time - Date.now());
-        }
-    }
-
-    const data = await response.clone().json().catch(() => null);
-    if (typeof data !== "object" || data === null || !("retry_after" in data)) return;
-
-    const seconds = data.retry_after;
-
-    if (typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
-}
-
 export default class REST {
     readonly authorization: string;
 
@@ -169,20 +148,18 @@ export default class REST {
 
         const init = { ...fetchOptions, body: requestBody, headers, method, signal, cache };
         const canRetry = !isStreamingBody(requestBody);
+        const route = createRateLimitRoute(method, url.pathname.slice(apiPath.length));
 
         for (let retries = 0; ; retries++) {
             let response: Response | undefined;
             try {
+                await waitForRateLimit(route, this.authorization, signal);
                 response = await fetch(url.href, init);
                 const { status, statusText } = response;
-                if (status === 429 && canRetry && retries < maxRateLimitRetries) {
-                    const delay = await getRetryDelay(response);
-
-                    if (delay !== undefined && delay <= 2_147_483_647) {
-                        void response.body?.cancel().catch(() => {});
-                        await sleep(Math.ceil(delay) + 1000, undefined, { signal: signal ?? undefined });
-                        continue;
-                    }
+                const retryableLimit = await recordRateLimit(route, this.authorization, response);
+                if (retryableLimit && canRetry && retries < maxRateLimitRetries) {
+                    void response.body?.cancel().catch(() => {});
+                    continue;
                 }
 
                 if (!response.ok) {
