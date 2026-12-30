@@ -1,7 +1,7 @@
-import Axinite, { AxiniteRESTError, ChatInputCommand, Client, Embed, Presence } from "../../dist/index.js";
+import Axinite, { AxiniteRESTError, ChatInputCommand } from "../../dist/index.js";
 import { config } from "./env.ts";
 
-new Axinite(config)
+const app = new Axinite(config)
     .registerCommand(
         new ChatInputCommand()
             .name("ping")
@@ -15,7 +15,8 @@ new Axinite(config)
                 throw err;
             }
         }
-    )
-    .login(async ({ user }) => {
-        console.log(`logged in as ${user.global_name ?? user.username}#${user.discriminator}`);
-    });
+    );
+
+app.login(async ({ user }) => {
+    console.log(`logged in as ${user.global_name ?? user.username}#${user.discriminator}`);
+});

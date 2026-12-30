@@ -1,4 +1,5 @@
-import REST, { getRest } from "../api/REST.js";
+import REST, { getRest, parseSearchParams } from "../api/REST.js";
+import type { GLD_Guild, GLD_Member } from "../guilds/types.js";
 import Axinite from "../main/index.js";
 import type { USR_User } from "./types.js";
 
@@ -29,7 +30,24 @@ export default class User {
         });
     }
 
-    async guilds({ }: Partial<{ before: string, after: string, limit: number, shard: number, }>) {
-        
+    async guilds(options?: Partial<{ before: string, after: string, limit: number, shard: number }>): Promise<GLD_Guild[]> {
+        const { before, after, limit, shard } = options ?? {};
+        const guilds = this._rest.get(`/users/@me/guilds?${parseSearchParams({
+            "before": before,
+            "after": after,
+            "limit": limit ? String(limit) : undefined,
+            "shard": shard ? String(shard) : undefined,
+            "with_counts": "1"
+        })}`);
+
+        return guilds;
     }
+
+    async leaveGuild(guildId: string): Promise<void> {
+        await this._rest.delete(`/users/@me/guilds/${guildId}`);
+    }
+
+
+
+    // TODO: Channel 클래스 만들면 https://docs.discord.com/developers/resources/user#create-dm 구현
 }

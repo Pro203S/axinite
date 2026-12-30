@@ -47,6 +47,7 @@ export { MSG_ButtonStyle as ButtonStyle } from './messages/types.js';
 
 //#region users
 export { default as Presence } from './users/builders/presence.js';
+export { default as User } from './users/user.js';
 
 //#endregion
 
