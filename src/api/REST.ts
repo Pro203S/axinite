@@ -39,6 +39,7 @@ export function parseSearchParams(params: Record<string, unknown>): `?${string}`
     return `?${data.toString()}`;
 }
 
+type RESTMethod = "GET" | "DELETE" | "PUT" | "POST" | "PATCH";
 type FetchOptions = NonNullable<Parameters<typeof fetch>[1]>;
 type FetchBody = FetchOptions["body"];
 type RESTOptions = Omit<FetchOptions, "body" | "method"> & {
@@ -114,6 +115,10 @@ export default class REST {
         return this.request<T>("GET", path, options);
     }
 
+    binary(path: string, options?: RESTOptions): Promise<ArrayBuffer> {
+        return this.request("GET", path, options, "binary");
+    }
+
     delete<T = any>(path: string, options?: RESTOptions): Promise<T> {
         return this.request<T>("DELETE", path, options);
     }
@@ -130,7 +135,9 @@ export default class REST {
         return this.request<T>("PATCH", path, options);
     }
 
-    private async request<T>(method: "GET" | "DELETE" | "PUT" | "POST" | "PATCH", path: string, options: RESTOptions = {}): Promise<T> {
+    private request<T>(method: RESTMethod, path: string, options?: RESTOptions): Promise<T>;
+    private request(method: "GET", path: string, options: RESTOptions | undefined, responseType: "binary"): Promise<ArrayBuffer>;
+    private async request(method: RESTMethod, path: string, options: RESTOptions = {}, responseType: "json" | "binary" = "json"): Promise<unknown> {
         if (typeof path !== "string" || !path.startsWith("/")) throw new AxiniteTypeError("Discord REST paths must start with a slash.");
 
         const apiPath = this.version === undefined ? "/api/v10" : `/api/v${this.version}`;
@@ -152,12 +159,12 @@ export default class REST {
         }
 
         const canCache = !doNotCache && method === "GET" && body == null && cache !== "no-store" && cache !== "only-if-cached" && Object.values(fetchOptions).every(value => value === undefined);
-        const cacheKey = canCache ? JSON.stringify([this.version, path, [...headers].sort(([a], [b]) => a.localeCompare(b))]) : undefined;
+        const cacheKey = canCache ? JSON.stringify([this.version, path, [...headers].sort(([a], [b]) => a.localeCompare(b)), responseType]) : undefined;
         const revision = globals.restCacheRevision;
 
         if (cacheKey !== undefined && cache !== "reload" && cache !== "no-cache") {
             const cached = globals.restResponseCache.get(cacheKey);
-            if (cached) return structuredClone(cached.data) as T;
+            if (cached) return structuredClone(cached.data);
         }
 
         const init = { ...fetchOptions, body: requestBody, headers, method, signal, cache };
@@ -178,12 +185,12 @@ export default class REST {
 
                 if (!response.ok) {
                     const body: unknown = await response.json().catch(() => ({ message: statusText || "Discord returned an unreadable error response." }));
-                    throw new AxiniteRESTError(body, status, undefined, path);
+                    throw new AxiniteRESTError(body, status, undefined, path, method);
                 }
 
-                if (status === 204) return undefined as T;
+                if (status === 204 && responseType === "json") return;
 
-                const data = await response.json() as T;
+                const data: unknown = responseType === "binary" ? await response.arrayBuffer() : await response.json();
 
                 if (cacheKey !== undefined && revision === globals.restCacheRevision && !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get("cache-control") ?? "")) {
                     globals.restResponseCache.set(cacheKey, { route: path, data: structuredClone(data) });
@@ -194,7 +201,7 @@ export default class REST {
                 signal?.throwIfAborted();
                 if (cause instanceof AxiniteError) throw cause;
                 const message = response?.ok ? "Discord returned an unreadable REST response." : "Discord REST request failed.";
-                throw new AxiniteRESTError({ message }, response?.status, cause, path);
+                throw new AxiniteRESTError({ message }, response?.status, cause, path, method);
             }
         }
     }

@@ -217,7 +217,7 @@ export default class Gateway {
         if (typeof gateway?.url !== "string" || !Number.isSafeInteger(gateway.shards) || gateway.shards < 1 || !limits ||
             !Number.isSafeInteger(limits.max_concurrency) || limits.max_concurrency < 1 ||
             !Number.isSafeInteger(limits.remaining) || limits.remaining < 0 || !Number.isFinite(limits.reset_after) || limits.reset_after < 0) {
-            throw new AxiniteRESTError({ message: "Discord did not return valid Gateway Bot information." });
+            throw new AxiniteRESTError({ message: "Discord did not return valid Gateway Bot information." }, undefined, undefined, undefined, "GET");
         }
 
         this._remainingStarts = limits.remaining;

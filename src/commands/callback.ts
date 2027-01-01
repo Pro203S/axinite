@@ -37,7 +37,7 @@ function postInitialResponse(rest: REST, id: string, token: string, type: Respon
 
 function requireCallbackResponse(response: GAT_InteractionCallbackResponse | undefined): GAT_InteractionCallbackResponse {
     if (typeof response?.interaction?.id !== "string" || typeof response.interaction.type !== "number") {
-        throw new AxiniteRESTError({ message: "Discord did not return a valid interaction callback response." });
+        throw new AxiniteRESTError({ message: "Discord did not return a valid interaction callback response." }, undefined, undefined, undefined, "POST");
     }
     return response;
 }

@@ -244,19 +244,19 @@ export default class Axinite {
             const path = `/applications/${appId}${scopePath}/commands`;
             if (guildId === undefined) {
                 const existing = await rest.get<Pick<CMD_ApplicationCommand, "id" | "name" | "type">[]>(path, { doNotCache: true });
-                if (!Array.isArray(existing)) throw new AxiniteRESTError({ message: `Discord did not return a command list for ${path}.` });
+                if (!Array.isArray(existing)) throw new AxiniteRESTError({ message: `Discord did not return a command list for ${path}.` }, undefined, undefined, undefined, "GET");
 
                 const entryPoint = existing.find(command => command.type === 4 && !commands.some(next => next.type === 4 && next.name === command.name));
                 if (entryPoint) {
                     // Force another sync if the deletion succeeds but the overwrite fails.
                     await data.set(cacheKey, "");
                     const deleted = await rest.delete<unknown>(`${path}/${entryPoint.id}`);
-                    if (deleted !== undefined) throw new AxiniteRESTError({ message: `Discord did not confirm deletion of Entry Point command ${entryPoint.id}.` });
+                    if (deleted !== undefined) throw new AxiniteRESTError({ message: `Discord did not confirm deletion of Entry Point command ${entryPoint.id}.` }, undefined, undefined, undefined, "DELETE");
                 }
             }
 
             const response = await rest.put<unknown>(path, { body: commands });
-            if (!Array.isArray(response)) throw new AxiniteRESTError({ message: `Discord did not return a command list for ${path}.` });
+            if (!Array.isArray(response)) throw new AxiniteRESTError({ message: `Discord did not return a command list for ${path}.` }, undefined, undefined, undefined, "PUT");
 
             if (guildId === undefined) {
                 await data.set(cacheKey, commandMap);

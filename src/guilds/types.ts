@@ -245,7 +245,7 @@ export const GLD_MemberFlags = {
     AUTOMOD_QUARANTINED_GUILD_TAG: 1 << 10,
 } as const;
 
-export type GLD_Member = {
+export type GLD_Member<StringFlag extends boolean = false> = {
     "user"?: USR_User;
     "nick"?: string | null;
     "avatar"?: string | null;
@@ -255,7 +255,7 @@ export type GLD_Member = {
     "premium_since"?: string | null;
     "deaf": boolean;
     "mute": boolean;
-    "flags": number;
+    "flags": StringFlag extends true ? (keyof typeof GLD_MemberFlags)[] : number;
     "pending"?: boolean;
     "permissions"?: string;
     "communication_disabled_until"?: string | null;
@@ -529,3 +529,7 @@ export type GLD_Widget = {
     "presence_count": number
 };
 
+export type GLD_VanityURL = {
+    "code": string | null,
+    "uses": number
+}

@@ -22,4 +22,4 @@ app.login(async ({ user }) => {
 });
 
 const guild = await Guild.get("1478551678104899705");
-console.log(await guild.widget());
+console.log((await guild.members.get("a")).flags);
