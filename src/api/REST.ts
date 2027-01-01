@@ -25,7 +25,7 @@ export function runWithRest<T>(rest: REST, callback: () => T): T {
     return globals.restContext.run(rest, callback);
 }
 
-export function parseSearchParams(params: Record<string, unknown>): string {
+export function parseSearchParams(params: Record<string, unknown>): `?${string}` {
     const data = new URLSearchParams();
 
     for (const [key, value] of Object.entries(params)) {
@@ -36,7 +36,7 @@ export function parseSearchParams(params: Record<string, unknown>): string {
             : String(value));
     }
 
-    return data.toString();
+    return `?${data.toString()}`;
 }
 
 type FetchOptions = NonNullable<Parameters<typeof fetch>[1]>;

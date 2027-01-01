@@ -32,7 +32,7 @@ export default class User {
 
     async guilds(options?: Partial<{ before: string, after: string, limit: number, shard: number }>): Promise<GLD_Guild[]> {
         const { before, after, limit, shard } = options ?? {};
-        const guilds = this._rest.get(`/users/@me/guilds?${parseSearchParams({
+        const guilds = this._rest.get(`/users/@me/guilds${parseSearchParams({
             "before": before,
             "after": after,
             "limit": limit ? String(limit) : undefined,

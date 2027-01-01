@@ -1,11 +1,10 @@
 import REST, { getRest, parseSearchParams } from "../api/REST.js";
-import AxiniteTypeError from "../errors/AxiniteTypeError.js";
 import BitWise from "../lib/bitwise.js";
 import { getDispatchCache } from "../lib/dispatchCache.js";
 import { IncludesKeys } from "../lib/typeCheck.js";
 import Axinite from "../main/index.js";
 import { getPermissionNames } from "../users/permissions.js";
-import { GLD_AFKTimeout, GLD_DefaultMessageNotificationLevel, GLD_ExplicitContentFilterLevel, GLD_MemberFlags, GLD_SystemChannelFlags, GLD_VerificationLevelMap, type GLD_Guild, type GLD_GuildModifyData, type GLD_Member, type GLD_Preview } from "./types.js";
+import { GLD_AFKTimeout, GLD_DefaultMessageNotificationLevel, GLD_ExplicitContentFilterLevel, GLD_MemberFlags, GLD_SystemChannelFlags, GLD_VerificationLevelMap, type GLD_Guild, type GLD_GuildModifyData, type GLD_Integration, type GLD_Member, type GLD_MemberBan, type GLD_Preview, type GLD_Prune, type GLD_Widget, type GLD_WidgetSettings } from "./types.js";
 
 // TODO: GLD_Member 등의 flags를 string[]으로 반환되게
 // TODO: member는 Guild.members.modify로 이동, role은 Guild.roles.modify로 이동
@@ -68,7 +67,7 @@ export default class Guild {
     // TODO: Channel 클래스 만들면 https://docs.discord.com/developers/resources/guild#get-guild-channels
 
     async members(limit: number = 100, after?: string) {
-        return await this._rest.get<GLD_Member[]>(`/guilds/${this._data.id}/members?${parseSearchParams({
+        return await this._rest.get<GLD_Member[]>(`/guilds/${this._data.id}/members${parseSearchParams({
             limit,
             after
         })}`);
@@ -79,7 +78,7 @@ export default class Guild {
     }
 
     async searchMembers(query: string, limit: number = 100) {
-        return await this._rest.get<GLD_Member[]>(`/guilds/${this._data.id}/members/search?${parseSearchParams({
+        return await this._rest.get<GLD_Member[]>(`/guilds/${this._data.id}/members/search${parseSearchParams({
             query,
             limit
         })}`);
@@ -145,13 +144,103 @@ export default class Guild {
         });
     }
 
-    // TODO: Role 클래스 작업하면 https://docs.discord.com/developers/resources/guild#add-guild-member-role 구현
-
     async kickMember(id: string, reason?: string) {
         return await this._rest.delete(`/guilds/${this._data.id}/members/${id}`, {
             "headers": reason ? { "X-Audit-Log-Reason": reason } : {}
         });
     }
 
-    // https://docs.discord.com/developers/resources/guild#get-guild-bans 부터 작업
+    async bans(options?: { limit: number, before: string, after: string }) {
+        return await this._rest.get<GLD_MemberBan[]>(`/guilds/${this._data.id}/bans${parseSearchParams({
+            "limit": options?.limit,
+            "before": options?.before,
+            "after": options?.after
+        })}`);
+    }
+
+    async banStatus(userId: string) {
+        return await this._rest.get<GLD_MemberBan>(`/guilds/${this._data.id}/bans/${userId}`);
+    }
+
+    async banUser(userId: string, options?: {
+        deleteMessagesIn?: number,
+        reason?: string
+    }) {
+        return await this._rest.put(`/guilds/${this._data.id}/bans/${userId}`, {
+            "body": {
+                "delete_messages_seconds": options?.deleteMessagesIn
+            },
+            "headers": options?.reason ? { "X-Audit-Log-Reason": options?.reason } : undefined
+        });
+    }
+
+    async pardonUser(userId: string, reason?: string) {
+        return await this._rest.delete(`/guilds/${this._data.id}/bans/${userId}`, {
+            "headers": reason ? { "X-Audit-Log-Reason": reason } : undefined
+        });
+    }
+
+    async banUsers(userIds: string[], options?: {
+        deleteMessagesIn?: number,
+        reason?: string
+    }) {
+        return await this._rest.post(`/guilds/${this._data.id}/bulk-ban`, {
+            "body": {
+                "delete_messages_seconds": options?.deleteMessagesIn,
+                "user_ids": userIds.join(",")
+            },
+            "headers": options?.reason ? { "X-Audit-Log-Reason": options?.reason } : undefined
+        });
+    }
+
+    // TODO: Role 클래스 작업하면 https://docs.discord.com/developers/resources/guild#add-guild-member-role 구현
+
+    async pruneCount(options?: {
+        days?: number,
+        include_roles?: string[]
+    }) {
+        return await this._rest.get<GLD_Prune>(`/guilds/${this._data.id}/prune${parseSearchParams(options ?? {})}`);
+    }
+
+    async beginPrune<T extends boolean = true>(options?: {
+        days?: number,
+        include_roles?: string[],
+        compute_prune_count?: T
+    }, reason?: string) {
+        return await this._rest.post<GLD_Prune<T extends true ? number : null>>(`/guilds/${this._data.id}/prune`, {
+            "body": options,
+            "headers": reason ? { "X-Audit-Log-Reason": reason } : undefined
+        });
+    }
+
+    // TODO: voice/types.ts 작성하면 https://docs.discord.com/developers/resources/guild#get-guild-voice-regions 구현
+
+    // TODO: invites 새로 작업해서 https://docs.discord.com/developers/resources/guild#get-guild-invites
+
+    async integrations() {
+        return await this._rest.get<GLD_Integration[]>(`/guilds/${this._data.id}/integrations`);
+    }
+
+    async removeIntegration(id: string, reason?: string) {
+        return await this._rest.delete(`/guilds/${this._data.id}/integrations/${id}`, {
+            "headers": reason ? { "X-Audit-Log-Reason": reason } : undefined
+        });
+    }
+
+    async widgetSettings() {
+        return await this._rest.get<GLD_WidgetSettings>(`/guilds/${this._data.id}/widget`);
+    }
+
+    async modifyWidgetSettings(data: GLD_WidgetSettings, reason?: string) {
+        return await this._rest.patch<GLD_WidgetSettings>(`/guilds/${this._data.id}/widget`, {
+            "body": data,
+            "headers": reason ? { "X-Audit-Log-Reason": reason } : undefined,
+        });
+    }
+
+    async widget() {
+        return await this._rest.get<GLD_Widget>(`/guilds/${this._data.id}/widget.json`);
+    }
+
+    // https://docs.discord.com/developers/resources/guild#modify-guild-widget 부터 작업
 }

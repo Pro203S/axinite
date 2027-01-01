@@ -110,7 +110,7 @@ export const GLD_SystemChannelFlags = {
     SUPPRESS_JOIN_NOTIFICATION_REPLIES: 8,
     SUPPRESS_ROLE_SUBSCRIPTION_PURCHASE_NOTIFICATIONS: 16,
     SUPPRESS_ROLE_SUBSCRIPTION_PURCHASE_NOTIFICATION_REPLIES: 32
-};
+} as const;
 
 export const GLD_AFKTimeout = {
     "1min": 60,
@@ -118,7 +118,7 @@ export const GLD_AFKTimeout = {
     "15min": 900,
     "30min": 1800,
     "1hr": 3600
-};
+} as const;
 
 export type GLD_AFKTimeoutType = (typeof GLD_AFKTimeout)[keyof typeof GLD_AFKTimeout];
 
@@ -243,7 +243,7 @@ export const GLD_MemberFlags = {
     AUTOMOD_QUARANTINED_USERNAME: 1 << 7,
     DM_SETTINGS_UPSELL_ACKNOWLEDGED: 1 << 9,
     AUTOMOD_QUARANTINED_GUILD_TAG: 1 << 10,
-};
+} as const;
 
 export type GLD_Member = {
     "user"?: USR_User;
@@ -367,15 +367,22 @@ export type GLD_SoundboardSound = {
 export type GLD_SoundboardSoundDeleteData = { "sound_id": string; "guild_id": string };
 export type GLD_SoundboardSoundsData = { "guild_id": string; "soundboard_sounds": GLD_SoundboardSound[] };
 
+export const GLD_IntegrationExpireBehavior = {
+    "REMOVE_ROLE": 0,
+    "KICK": 1
+} as const;
+
+export type GLD_IntegrationExpireBehaviorType = (typeof GLD_IntegrationExpireBehavior)[keyof typeof GLD_IntegrationExpireBehavior];
+
 export type GLD_Integration = {
     "id": string;
     "name": string;
-    "type": string;
+    "type": "twitch" | "youtube" | "discord" | "guild_subscription";
     "enabled": boolean;
     "syncing"?: boolean;
     "role_id"?: string;
     "enable_emoticons"?: boolean;
-    "expire_behavior"?: 0 | 1;
+    "expire_behavior"?: GLD_IntegrationExpireBehaviorType;
     "expire_grace_period"?: number;
     "user"?: USR_User;
     "account": { "id": string; "name": string };
@@ -383,6 +390,7 @@ export type GLD_Integration = {
     "subscriber_count"?: number;
     "revoked"?: boolean;
     "application"?: { "id": string; "name": string; "icon": string | null; "description": string; "bot"?: USR_User };
+    /** https://docs.discord.com/developers/topics/oauth2#shared-resources-oauth2-scopes */
     "scopes"?: string[];
 };
 
@@ -492,3 +500,32 @@ export type GLD_GuildModifyData<IsParameter extends boolean = false> = Partial<{
     "premium_progress_bar_enabled": boolean,
     "safety_alerts_channel_id": string
 }>;
+
+export type GLD_MemberBan = {
+    "reason": string,
+    "user": USR_User
+};
+
+export type GLD_MemberBulkBanResponse = {
+    "banned_users": string[],
+    "failed_users": string[]
+};
+
+export type GLD_Prune<T = number> = {
+    "pruned": T
+};
+
+export type GLD_WidgetSettings = {
+    "enabled": boolean,
+    "channel_id": string
+};
+
+export type GLD_Widget = {
+    "id": string,
+    "name": string,
+    "instant_invite": string | null,
+    "channels": Partial<CNL_Channel>[],
+    "members": Partial<GLD_Member>[],
+    "presence_count": number
+};
+
